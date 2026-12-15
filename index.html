@@ -13,6 +13,7 @@
 <body>
   <canvas id="bg-motion-canvas" aria-hidden="true"></canvas>
 
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
   <div class="page-shell">
     <header class="site-header">
       <div class="container header-inner">
@@ -39,7 +40,7 @@
       </div>
     </header>
 
-    <main>
+    <main id="main-content">
       <!-- Hero Section -->
       <section class="hero-section">
         <div class="container hero-grid">
@@ -59,15 +60,15 @@
             </div>
             <div class="hero-flow-strip" aria-label="Alur Mulai Belajar">
               <div class="flow-mini-card">
-                <strong>1. Masuk Akun Siswa</strong>
+                <strong><span class="flow-mini-step">1</span> Masuk Akun Siswa</strong>
                 Pilih Fase A (1–2), B (3–4), atau C (5–6).
               </div>
               <div class="flow-mini-card">
-                <strong>2. Pilih Paket Belajar</strong>
+                <strong><span class="flow-mini-step">2</span> Pilih Paket Belajar</strong>
                 Klaim gratis Bulusaraung atau buka 5 gunung.
               </div>
               <div class="flow-mini-card">
-                <strong>3. Jelajah 4 Tahap</strong>
+                <strong><span class="flow-mini-step">3</span> Jelajah 4 Tahap</strong>
                 Bahasa adat, survival, satwa, &amp; voucher O2O.
               </div>
             </div>
@@ -76,10 +77,10 @@
           <!-- Interactive Course & Endemic Fauna Preview Card -->
           <aside class="bento-card preview-card" aria-label="Pratinjau Interaktif Kurikulum 5 Gunung">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
-              <strong style="font-family:var(--font-display);font-size:1.05rem;">Pratinjau Interaktif: 5 Gunung &amp; Anatomi Satwa</strong>
+              <strong style="font-family:var(--font-display);font-size:1.05rem;">Pratinjau Interaktif: Profil Ketinggian &amp; Anatomi Satwa</strong>
               <span class="pill pill-terra">Ketuk Titik Nomor</span>
             </div>
-            <div id="hero-elev-tabs" class="elevation-tabs" role="tablist" aria-label="Pilih Gunung Pratinjau"></div>
+            <div id="hero-elev-tabs" class="elev-profile-bar" role="tablist" aria-label="Pilih Gunung Pratinjau"></div>
             <div id="hero-preview-body" class="preview-body"></div>
           </aside>
         </div>

@@ -12,6 +12,7 @@
 <body>
   <canvas id="bg-motion-canvas" aria-hidden="true"></canvas>
 
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
   <div class="page-shell">
     <header class="site-header">
       <div class="container header-inner">
@@ -35,8 +36,13 @@
       </div>
     </header>
 
-    <main class="section">
+    <main id="main-content" class="section">
       <div class="container">
+        <div class="step-pills" aria-label="Tahapan Masuk Belajar">
+          <span id="step-pill-1" class="step-pill is-active">1. Akun Siswa</span>
+          <span id="step-pill-2" class="step-pill">2. Pilih Paket</span>
+          <span class="step-pill">3. Jelajah 5 Gunung</span>
+        </div>
         <div class="alert alert-warning" role="note">
           <strong>Catatan Demonstrasi:</strong> Sistem masuk, pendaftaran akun siswa/orang tua, dan pembayaran QRIS/e-Wallet pada halaman ini bersifat <strong>simulasi lokal via <code>localStorage</code> browser</strong> (bukan autentikasi produksi).
         </div>
@@ -145,6 +151,12 @@
       document.getElementById('close-gate-modal').addEventListener('click', function () {
         modal.classList.remove('is-open');
       });
+      modal.addEventListener('click', function (ev) {
+        if (ev.target === modal) modal.classList.remove('is-open');
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') modal.classList.remove('is-open');
+      });
 
       function renderQuickDemoUsers() {
         const wrap = document.getElementById('quick-demo-users');
@@ -188,6 +200,8 @@
       function showPackageSelectionGate(user) {
         authGateView.style.display = 'none';
         pkgGateView.style.display = 'block';
+        document.getElementById('step-pill-1').classList.remove('is-active');
+        document.getElementById('step-pill-2').classList.add('is-active');
         document.getElementById('welcome-student-title').textContent = 'Halo, ' + user.name + '! Pilih Paket Belajarmu';
         document.getElementById('welcome-student-meta').textContent =
           Data.GRADE_PHASES[user.gradePhase].label + ' • ' + (user.schoolName || 'SD Sulawesi Selatan');
@@ -211,11 +225,11 @@
                 <div class="price-row">${pkg.priceLabel} <span class="price-cycle">${pkg.billingCycle}</span></div>
                 <p style="font-size:0.88rem;color:var(--navy-muted);margin:0.5rem 0 0.9rem;">${pkg.description}</p>
                 <ul class="feature-list">
-                  ${(pkg.features || []).map(function (f) { return `<li>${f}</li>`; }).join('')}
+                  ${(pkg.features || []).map(function (f) { return `<li>${Data.icon('check', 'ui-icon-sm')}<span>${f}</span></li>`; }).join('')}
                 </ul>
               </div>
               <button type="button" class="btn ${pkg.highlight ? 'btn-primary' : 'btn-olive'} gate-pkg-btn" data-pkg-id="${pkg.id}" style="width:100%;">
-                ${isCurrent ? '✓ Paket Aktif — Masuk Course' : pkg.ctaText}
+                ${isCurrent ? Data.icon('check', 'ui-icon-sm') + '<span>Paket Aktif — Masuk Course</span>' : pkg.ctaText}
               </button>
             </article>
           `;
@@ -317,6 +331,8 @@
         Auth.logout();
         pkgGateView.style.display = 'none';
         authGateView.style.display = 'grid';
+        document.getElementById('step-pill-2').classList.remove('is-active');
+        document.getElementById('step-pill-1').classList.add('is-active');
       });
 
       // Check existing session on load

@@ -114,11 +114,25 @@
       if (btn.dataset.bound) return;
       btn.dataset.bound = '1';
       btn.addEventListener('click', function () {
-        const id = btn.getAttribute('data-close-course-modal');
-        const m = document.getElementById(id);
-        if (m) m.classList.remove('is-open');
+        App.closeAccessibleModal(btn.getAttribute('data-close-course-modal'));
       });
     });
+
+    if (!document.body.dataset.courseModalBound) {
+      document.body.dataset.courseModalBound = '1';
+      document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) {
+        backdrop.addEventListener('click', function (ev) {
+          if (ev.target === backdrop) App.closeAccessibleModal(backdrop.id);
+        });
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') {
+          document.querySelectorAll('.modal-backdrop.is-open').forEach(function (m) {
+            App.closeAccessibleModal(m.id);
+          });
+        }
+      });
+    }
   }
 
   function renderAll() {
@@ -134,12 +148,19 @@
     const pkgs = Data.getPackages();
     const pkg = pkgs.find(function (p) { return p.id === user.activePackageId; }) || { name: user.activePackageId, tier: 'free' };
     const summary = Auth.getUserLearningSummary(user);
+    const phase = Data.GRADE_PHASES[user.gradePhase || 'A'];
 
     document.getElementById('student-name-badge').textContent = user.name;
-    document.getElementById('student-school-meta').textContent = (user.schoolName || 'SD Sulawesi Selatan') + ' • Paket: ' + pkg.name;
+    document.getElementById('student-school-meta').textContent =
+      (user.schoolName || 'SD Sulawesi Selatan') + ' • Paket: ' + pkg.name + ' • Fokus: ' + phase.ipasFocus;
     document.getElementById('course-phase-select').value = user.gradePhase || 'A';
     document.getElementById('passport-counter-badge').textContent =
-      'Paspor Satwa: ' + summary.discoveredAnimals + '/10 • Gunung: ' + summary.completedMountains + '/5';
+      'Paspor Satwa: ' + summary.discoveredAnimals + '/10 • Gunung: ' + summary.completedMountains + '/5 (' + summary.overallPercent + '%)';
+
+    const progFill = document.getElementById('expedition-progress-fill');
+    if (progFill) {
+      progFill.style.width = summary.overallPercent + '%';
+    }
 
     const upgradeBtn = document.getElementById('course-upgrade-btn');
     if (pkg.tier === 'free') {
@@ -167,9 +188,9 @@
 
       let statusBadge = '<span class="pill pill-olive">Siap Dipelajari</span>';
       if (!unlocked) {
-        statusBadge = '<span class="pill pill-terra">🔒 Terkunci (Pass)</span>';
+        statusBadge = `<span class="pill pill-terra">${Data.icon('lock', 'ui-icon-sm')}<span>Terkunci</span></span>`;
       } else if (prog.stage4Done) {
-        statusBadge = '<span class="pill pill-success">✓ Puncak Selesai</span>';
+        statusBadge = `<span class="pill pill-success">${Data.icon('check', 'ui-icon-sm')}<span>Selesai</span></span>`;
       }
 
       return `
@@ -273,16 +294,19 @@
             <span style="font-family:var(--font-display);font-size:1.08rem;">"${m.sentence}"</span>
           </div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem;">
-            <button type="button" id="s1-speak-btn" class="btn btn-secondary btn-sm">🔊 Putar Pelafalan</button>
+            <button type="button" id="s1-speak-btn" class="btn btn-secondary btn-sm">${Data.icon('speaker', 'ui-icon-sm')}<span>Putar Pelafalan</span></button>
             <span id="s1-audio-status" style="font-size:0.78rem;color:var(--navy-muted);"></span>
           </div>
         </div>
 
-        <label class="form-label" style="display:block;margin-bottom:0.35rem;">Susunan Kalimat Kamu (ketuk kata di bawah untuk menyusun):</label>
+        <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+          <span>Susunan Kalimat Kamu (ketuk kata di bawah untuk menyusun):</span>
+          <span class="pill pill-olive">${assembled.length}/${targetChips.length} kata</span>
+        </label>
         <div class="sentence-dropzone" id="s1-dropzone">
           ${assembled.length
             ? assembled.map(function (w, idx) {
-                return `<button type="button" class="word-chip" data-remove-idx="${idx}">${w}</button>`;
+                return `<button type="button" class="word-chip is-placed" data-remove-idx="${idx}">${w}</button>`;
               }).join('')
             : '<span style="color:var(--navy-muted);font-size:0.9rem;">Ketuk potongan kata di bawah secara berurutan...</span>'}
         </div>
@@ -297,10 +321,10 @@
 
         ${isComplete ? `
           <div class="takeaway-box" style="margin-top:1rem;">
-            <strong>🎉 Hebat!</strong> ${m.languageTakeaway}
+            <strong>${Data.icon('sparkles', 'ui-icon-sm')} Hebat!</strong> ${m.languageTakeaway}
           </div>
           <div style="margin-top:1rem;display:flex;justify-content:flex-end;">
-            <button type="button" id="s1-next-btn" class="btn btn-primary">Lanjut ke Tahap 2: Tantangan Survival 5 Detik →</button>
+            <button type="button" id="s1-next-btn" class="btn btn-primary"><span>Lanjut ke Tahap 2: Survival 5 Detik</span>${Data.icon('arrowRight', 'ui-icon-sm')}</button>
           </div>
         ` : `
           <div style="margin-top:1rem;display:flex;gap:0.65rem;flex-wrap:wrap;">
@@ -414,7 +438,7 @@
         ${(!timerRunning && !answeredCorrect) ? `
           <div class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
             <span>Siap menguji ketangkasan bertahan hidup di alam selama 5 detik? Tidak ada hukuman jika waktu habis!</span>
-            <button type="button" id="s2-start-btn" class="btn btn-primary btn-sm">⏱ Mulai Hitung 5 Detik</button>
+            <button type="button" id="s2-start-btn" class="btn btn-primary btn-sm">${Data.icon('timer', 'ui-icon-sm')}<span>Mulai Hitung 5 Detik</span></button>
           </div>
         ` : ''}
 
@@ -432,7 +456,7 @@
             <strong>${challenge.takeaway}</strong>
           </div>
           <div style="margin-top:1rem;display:flex;justify-content:flex-end;">
-            <button type="button" id="s2-next-btn" class="btn btn-primary">Lanjut ke Tahap 3: Anatomi Satwa Endemik →</button>
+            <button type="button" id="s2-next-btn" class="btn btn-primary"><span>Lanjut ke Tahap 3: Anatomi Satwa Endemik</span>${Data.icon('arrowRight', 'ui-icon-sm')}</button>
           </div>
         ` : ''}
       `;
@@ -535,7 +559,7 @@
 
       <div class="bento-2" style="align-items:center;">
         <div id="s3-svg-host">
-          ${Data.renderAnimalSVG(animal.id, animal.hotspots, discovered)}
+          ${Data.renderAnimalSVG(animal.id, animal.hotspots, discovered, activeHs.id)}
         </div>
         <div style="display:flex;flex-direction:column;gap:0.8rem;">
           <div>
@@ -565,8 +589,8 @@
 
       ${stage3Complete ? `
         <div class="alert alert-success" style="margin-top:1.15rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
-          <span>🎉 Kedua satwa endemik ${m.name} berhasil dicatat ke Paspor Digitalmu!</span>
-          <button type="button" id="s3-next-btn" class="btn btn-primary btn-sm">Lanjut ke Tahap 4: Milestone Puncak →</button>
+          <span style="display:inline-flex;align-items:center;gap:0.45rem;">${Data.icon('sparkles', 'ui-icon-sm')} Kedua satwa endemik ${m.name} berhasil dicatat ke Paspor Digitalmu!</span>
+          <button type="button" id="s3-next-btn" class="btn btn-primary btn-sm"><span>Lanjut ke Tahap 4: Milestone Puncak</span>${Data.icon('arrowRight', 'ui-icon-sm')}</button>
         </div>
       ` : ''}
     `;
@@ -637,9 +661,11 @@
         <p style="margin:0 0 0.45rem;font-family:var(--font-display);font-size:1.3rem;">"${m.sentence}"</p>
         <p style="margin:0 0 0.85rem;font-size:0.94rem;color:var(--navy-muted);">Artinya: <em>${m.sentenceMeaning}</em></p>
         <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
-          <button type="button" id="s4-listen-btn" class="btn btn-secondary btn-sm">🔊 Dengarkan Contoh</button>
+          <button type="button" id="s4-listen-btn" class="btn btn-secondary btn-sm">${Data.icon('speaker', 'ui-icon-sm')}<span>Dengarkan Contoh</span></button>
           <button type="button" id="s4-complete-btn" class="btn btn-primary btn-sm">
-            ${isSummitDone ? '✓ Kalimat Puncak Sudah Dikuasai' : '🎙 Saya Sudah Ucapkan & Selesaikan Puncak'}
+            ${isSummitDone
+              ? Data.icon('check', 'ui-icon-sm') + '<span>Kalimat Puncak Sudah Dikuasai</span>'
+              : Data.icon('mic', 'ui-icon-sm') + '<span>Saya Sudah Ucapkan &amp; Selesaikan Puncak</span>'}
           </button>
           <span id="s4-speech-status" style="font-size:0.84rem;color:var(--navy-muted);"></span>
         </div>
@@ -759,7 +785,7 @@
       <button type="button" id="cp-unlock-btn" class="btn btn-primary" style="width:100%;">Verifikasi &amp; Buka Semua 5 Gunung</button>
     `;
 
-    document.getElementById('course-parent-modal').classList.add('is-open');
+    App.openAccessibleModal('course-parent-modal');
 
     document.getElementById('cp-unlock-btn').addEventListener('click', function () {
       const val = Number(document.getElementById('cp-pg-ans').value);
@@ -772,7 +798,7 @@
       const pkgId = document.getElementById('cp-pkg-select').value;
       const method = document.getElementById('cp-pay-method').value;
       Auth.activatePackageForCurrentUser(pkgId, method + ' + Parent Gate');
-      document.getElementById('course-parent-modal').classList.remove('is-open');
+      App.closeAccessibleModal('course-parent-modal');
       selectedMountainId = targetMountainId;
       activeStage = 1;
       App.playFriendlyChime();
@@ -823,7 +849,7 @@
       </div>
     `;
 
-    document.getElementById('course-passport-modal').classList.add('is-open');
+    App.openAccessibleModal('course-passport-modal');
   }
 
   global.LatimojongCourse = {

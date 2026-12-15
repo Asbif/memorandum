@@ -12,6 +12,7 @@
 <body>
   <canvas id="bg-motion-canvas" aria-hidden="true"></canvas>
 
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
   <div class="page-shell">
     <header class="site-header">
       <div class="container header-inner">
@@ -36,7 +37,7 @@
       </div>
     </header>
 
-    <main class="course-shell">
+    <main id="main-content" class="course-shell">
       <div class="container">
         <!-- Protected: Not Logged In -->
         <section id="course-unauth-state" class="bento-card" style="display:none;max-width:620px;margin:2rem auto;text-align:center;">
@@ -61,12 +62,15 @@
         <div id="course-main-workspace" style="display:none;">
           <!-- Student Topbar -->
           <section class="student-topbar" aria-label="Status Siswa">
-            <div>
+            <div style="flex:1 1 320px;">
               <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
                 <strong id="student-name-badge" style="font-family:var(--font-display);font-size:1.25rem;">Siswa</strong>
                 <span id="passport-counter-badge" class="pill pill-success">Paspor Satwa: 0/10</span>
               </div>
-              <p id="student-school-meta" style="margin:0.2rem 0 0;font-size:0.88rem;color:var(--navy-muted);"></p>
+              <p id="student-school-meta" style="margin:0.2rem 0 0;font-size:0.86rem;color:var(--navy-muted);"></p>
+              <div class="expedition-progress-track" aria-hidden="true">
+                <div id="expedition-progress-fill" class="expedition-progress-fill" style="width:0%;"></div>
+              </div>
             </div>
 
             <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">

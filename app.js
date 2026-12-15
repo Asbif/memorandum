@@ -1,11 +1,12 @@
 /**
- * Latimojong Academy — Landing Page Controller & Shared UI Helpers
+ * Latimojong Academy — Landing Page Controller & Shared UI Helpers (UI/UX Pro Max)
  */
 (function (global) {
   'use strict';
 
   const Data = global.LatimojongData;
   const Auth = global.LatimojongAuth;
+  let lastFocusedEl = null;
 
   // Shared Speech + Gentle Audio Fallback
   function speakIndigenousSentence(text, statusEl) {
@@ -67,11 +68,89 @@
         const open = nav.classList.toggle('is-open');
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       });
+      nav.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          nav.classList.remove('is-open');
+          btn.setAttribute('aria-expanded', 'false');
+        });
+      });
     }
+  }
+
+  function initScrollReveal() {
+    const prefersReduced =
+      global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !('IntersectionObserver' in global)) return;
+
+    const cards = document.querySelectorAll('.bento-card, .mountain-card, .package-card, .story-card');
+    const obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.remove('is-pending');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+
+    cards.forEach(function (card, idx) {
+      card.classList.add('reveal-card');
+      // Only animate below-the-fold cards gently
+      if (card.getBoundingClientRect().top > global.innerHeight * 0.9) {
+        card.style.transitionDelay = ((idx % 4) * 50) + 'ms';
+        card.classList.add('is-pending');
+        obs.observe(card);
+      }
+    });
+  }
+
+  function openAccessibleModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    lastFocusedEl = document.activeElement;
+    el.classList.add('is-open');
+    const focusable = el.querySelector('input, select, button.btn-primary, button.modal-close');
+    if (focusable) {
+      global.setTimeout(function () { focusable.focus(); }, 20);
+    }
+  }
+
+  function closeAccessibleModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('is-open');
+    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
+      lastFocusedEl.focus();
+      lastFocusedEl = null;
+    }
+  }
+
+  function bindModalEvents() {
+    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        closeAccessibleModal(btn.getAttribute('data-close-modal'));
+      });
+    });
+
+    document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) {
+      backdrop.addEventListener('click', function (ev) {
+        if (ev.target === backdrop) {
+          closeAccessibleModal(backdrop.id);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop.is-open').forEach(function (m) {
+          closeAccessibleModal(m.id);
+        });
+      }
+    });
   }
 
   function initLandingPage() {
     initMobileNav();
+    bindModalEvents();
     if (global.LatimojongMotion) {
       global.LatimojongMotion.init('bg-motion-canvas');
     }
@@ -79,12 +158,14 @@
     const headerCta = document.getElementById('header-primary-cta');
     const currentUser = Auth.getCurrentUser();
     if (headerCta && currentUser) {
-      headerCta.textContent = currentUser.activePackageId ? 'Masuk Kelas (' + currentUser.name.split(' ')[0] + ')' : 'Pilih Paket (' + currentUser.name.split(' ')[0] + ')';
+      headerCta.textContent = currentUser.activePackageId
+        ? 'Masuk Kelas (' + currentUser.name.split(' ')[0] + ')'
+        : 'Pilih Paket (' + currentUser.name.split(' ')[0] + ')';
       headerCta.href = currentUser.activePackageId ? 'course.html' : 'login.html';
     }
 
     // --- Hero Interactive Course & Endemic Fauna Preview ---
-    let previewMountainId = 'latimojong'; // Showcase Anoa / Tarsius right away or switchable across 5 mountains
+    let previewMountainId = 'latimojong';
     let previewAnimalIdx = 0;
     let previewHotspotIdx = 0;
 
@@ -95,10 +176,12 @@
       if (!tabsEl || !bodyEl) return;
 
       tabsEl.innerHTML = Data.MOUNTAINS.map(function (mt) {
-        const active = mt.id === previewMountainId ? 'is-active' : '';
-        return `<button type="button" class="elev-tab ${active}" data-mt-id="${mt.id}">
-          ${mt.order}. ${mt.name.replace('Gunung ', '').split(' ')[0]}<br>
-          <span style="font-size:0.74rem;opacity:0.85">${mt.elevation}</span>
+        const active = mt.id === previewMountainId;
+        const barH = Math.max(12, Math.round((mt.elevationNum / 3478) * 34));
+        return `<button type="button" class="elev-tab ${active ? 'is-active' : ''}" role="tab" aria-selected="${active ? 'true' : 'false'}" data-mt-id="${mt.id}">
+          <span class="elev-bar-meter" style="height:${barH}px;" aria-hidden="true"></span>
+          <span>${mt.order}. ${mt.name.replace('Gunung ', '').split(' ')[0]}</span>
+          <span style="font-size:0.68rem;opacity:0.85">${mt.elevation}</span>
         </button>`;
       }).join('');
 
@@ -116,7 +199,7 @@
 
       bodyEl.innerHTML = `
         <div class="preview-svg-wrap" id="hero-svg-container">
-          ${Data.renderAnimalSVG(animal.id, animal.hotspots, [hotspot.id])}
+          ${Data.renderAnimalSVG(animal.id, animal.hotspots, [hotspot.id], hotspot.id)}
           <div style="display:flex;gap:0.45rem;margin-top:0.65rem;flex-wrap:wrap;">
             ${m.animals.map(function (a, idx) {
               return `<button type="button" class="btn btn-sm ${idx === previewAnimalIdx ? 'btn-olive' : 'btn-secondary'}" data-animal-idx="${idx}">${a.name}</button>`;
@@ -130,13 +213,16 @@
             <p style="margin:0;font-size:0.84rem;color:var(--navy-muted);"><em>${animal.latin}</em> • ${m.basecamp} (${m.language})</p>
           </div>
           <div class="insight-box">
-            <strong>Ketuk Titik Anatomi (${hotspot.title}):</strong>
+            <strong>Titik Anatomi (${hotspot.title}):</strong>
             <p style="margin:0.3rem 0 0;font-size:0.88rem;">${hotspot.fact}</p>
           </div>
           <div class="takeaway-box" style="font-size:0.86rem;">
             <strong>${hotspot.takeaway}</strong>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="hero-speak-btn">🔊 Dengar Sapaan ${m.language}</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="hero-speak-btn">
+            ${Data.icon('speaker', 'ui-icon-sm')}
+            <span>Dengar Sapaan ${m.language}</span>
+          </button>
         </div>
       `;
 
@@ -181,20 +267,24 @@
       curriculumEl.innerHTML = Data.MOUNTAINS.map(function (m) {
         return `
           <article class="mountain-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-              ${Data.renderMountainBadgeSVG(m.id, true)}
-              <span class="pill ${m.tier === 'free' ? 'pill-success' : 'pill-olive'}">${m.tier === 'free' ? 'GRATIS' : 'PAKET'}</span>
+            <div style="display:flex;flex-direction:column;gap:0.65rem;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                ${Data.renderMountainBadgeSVG(m.id, true)}
+                <span class="pill ${m.tier === 'free' ? 'pill-success' : 'pill-olive'}">${m.tier === 'free' ? 'GRATIS' : 'PAKET'}</span>
+              </div>
+              <div>
+                <p style="margin:0;font-size:0.78rem;font-weight:700;color:var(--terra-btn);">Sub-Course ${m.order} • ${m.elevation}</p>
+                <h3 style="margin:0.2rem 0;font-size:1.1rem;">${m.name}</h3>
+                <p style="margin:0;font-size:0.84rem;color:var(--navy-muted);">${m.region} • ${m.gradeRec}</p>
+              </div>
             </div>
-            <div>
-              <p style="margin:0;font-size:0.78rem;font-weight:700;color:var(--terra-btn);">Sub-Course ${m.order} • ${m.elevation}</p>
-              <h3 style="margin:0.2rem 0;font-size:1.1rem;">${m.name}</h3>
-              <p style="margin:0;font-size:0.84rem;color:var(--navy-muted);">${m.region} • ${m.gradeRec}</p>
+            <div style="display:flex;flex-direction:column;gap:0.55rem;">
+              <div style="font-size:0.84rem;background:var(--bg-sand);padding:0.68rem;border-radius:12px;">
+                <strong>Basecamp:</strong> ${m.basecamp} (${m.language})<br>
+                <strong>Satwa:</strong> ${m.animals.map(function (a) { return a.name; }).join(' & ')}
+              </div>
+              <p style="margin:0;font-size:0.82rem;color:var(--navy-muted);">${m.reserve}</p>
             </div>
-            <div style="font-size:0.84rem;background:var(--bg-sand);padding:0.65rem;border-radius:12px;">
-              <strong>Basecamp:</strong> ${m.basecamp} (${m.language})<br>
-              <strong>Satwa:</strong> ${m.animals.map(function (a) { return a.name; }).join(' & ')}
-            </div>
-            <p style="margin:0;font-size:0.83rem;color:var(--navy-muted);">${m.reserve}</p>
           </article>
         `;
       }).join('');
@@ -218,15 +308,17 @@
           <article class="package-card ${featured}">
             <div>
               <span class="pill ${pkg.tier === 'free' ? 'pill-success' : (pkg.highlight ? 'pill-terra' : 'pill-olive')}">${pkg.badge}</span>
-              <h3 style="margin:0.8rem 0 0.35rem;font-size:1.28rem;">${pkg.name}</h3>
+              <h3 style="margin:0.8rem 0 0.35rem;font-size:1.25rem;">${pkg.name}</h3>
               <div class="price-row">${pkg.priceLabel} <span class="price-cycle">${pkg.billingCycle}</span></div>
               <p style="font-size:0.9rem;color:var(--navy-muted);margin:0.6rem 0 1rem;">${pkg.description}</p>
               <ul class="feature-list">
-                ${(pkg.features || []).map(function (f) { return `<li>${f}</li>`; }).join('')}
+                ${(pkg.features || []).map(function (f) {
+                  return `<li>${Data.icon('check', 'ui-icon-sm')}<span>${f}</span></li>`;
+                }).join('')}
               </ul>
             </div>
             <button type="button" class="btn ${pkg.highlight ? 'btn-primary' : 'btn-olive'} pkg-select-btn" data-pkg-id="${pkg.id}" style="width:100%;">
-              ${isOwned ? '✓ Paket Aktif — Masuk Kelas' : (pkg.ctaText || 'Pilih Paket Ini')}
+              ${isOwned ? Data.icon('check', 'ui-icon-sm') + '<span>Paket Aktif — Masuk Kelas</span>' : (pkg.ctaText || 'Pilih Paket Ini')}
             </button>
           </article>
         `;
@@ -234,8 +326,7 @@
 
       pkgGrid.querySelectorAll('.pkg-select-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          const pkgId = btn.getAttribute('data-pkg-id');
-          handlePackageSelectionOnLanding(pkgId);
+          handlePackageSelectionOnLanding(btn.getAttribute('data-pkg-id'));
         });
       });
     }
@@ -261,7 +352,10 @@
               <h3 style="font-size:1.15rem;margin-bottom:0.45rem;">${st.title}</h3>
               <p style="margin:0;font-size:0.92rem;color:var(--navy-muted);">${st.excerpt}</p>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm read-story-btn" data-story-id="${st.id}">Baca Catatan Lapangan</button>
+            <button type="button" class="btn btn-secondary btn-sm read-story-btn" data-story-id="${st.id}">
+              <span>Baca Catatan Lapangan</span>
+              ${Data.icon('arrowRight', 'ui-icon-sm')}
+            </button>
           </article>
         `;
       }).join('');
@@ -276,32 +370,16 @@
     }
     renderStories();
 
-    // --- Modals on Landing Page ---
-    function openModal(id) {
-      const el = document.getElementById(id);
-      if (el) el.classList.add('is-open');
-    }
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      if (el) el.classList.remove('is-open');
-    }
-
-    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        closeModal(btn.getAttribute('data-close-modal'));
-      });
-    });
-
     function openStoryModal(story) {
       const content = document.getElementById('story-modal-content');
       if (!content) return;
       content.innerHTML = `
         <span class="pill pill-olive">${story.category}</span>
-        <h3 style="margin:0.75rem 0 0.5rem;font-size:1.4rem;">${story.title}</h3>
+        <h3 id="story-modal-title" style="margin:0.75rem 0 0.5rem;font-size:1.4rem;">${story.title}</h3>
         <p style="color:var(--navy-muted);line-height:1.75;">${story.body}</p>
         <div class="takeaway-box"><strong>${story.takeaway}</strong></div>
       `;
-      openModal('story-modal');
+      openAccessibleModal('story-modal');
     }
 
     function handlePackageSelectionOnLanding(pkgId) {
@@ -323,14 +401,13 @@
         return;
       }
 
-      // Open Parent Gate + Demo Checkout Modal
       const challenge = Auth.createParentChallenge();
       const summary = Auth.getUserLearningSummary(user);
       const body = document.getElementById('checkout-modal-content');
       if (!body) return;
 
       body.innerHTML = `
-        <span class="pill pill-terra">Gerbang Orang Tua & Checkout Demo</span>
+        <span class="pill pill-terra">Gerbang Orang Tua &amp; Checkout Demo</span>
         <h3 style="margin:0.7rem 0 0.3rem;">Aktifkan ${pkg.name}</h3>
         <p style="margin:0 0 1rem;color:var(--navy-muted);font-size:0.92rem;">
           Siswa: <strong>${user.name}</strong> (${Data.GRADE_PHASES[user.gradePhase].short}) • Total: <strong>${pkg.priceLabel} ${pkg.billingCycle}</strong>
@@ -351,11 +428,11 @@
             ${pkg.tier === 'school' ? '<option value="Uji Coba Sekolah 14 Hari (Dana BOS)">Uji Coba Gratis 14 Hari Sekolah / BOS</option>' : ''}
           </select>
         </div>
-        <div id="pg-error" class="alert alert-error" style="display:none;"></div>
-        <button type="button" class="btn btn-primary" id="pg-confirm-btn" style="width:100%;">Verifikasi & Buka Akses Belajar</button>
+        <div id="pg-error" class="alert alert-error" style="display:none;" role="alert"></div>
+        <button type="button" class="btn btn-primary" id="pg-confirm-btn" style="width:100%;">Verifikasi &amp; Buka Akses Belajar</button>
       `;
 
-      openModal('checkout-modal');
+      openAccessibleModal('checkout-modal');
       document.getElementById('pg-confirm-btn').addEventListener('click', function () {
         const val = Number(document.getElementById('pg-answer').value);
         const errEl = document.getElementById('pg-error');
@@ -370,11 +447,10 @@
       });
     }
 
-    // B2G/CSR Sponsorship Modal
     const sponsorBtn = document.getElementById('open-sponsor-btn');
     if (sponsorBtn) {
       sponsorBtn.addEventListener('click', function () {
-        openModal('sponsor-modal');
+        openAccessibleModal('sponsor-modal');
       });
     }
     const sponsorForm = document.getElementById('sponsor-form');
@@ -396,12 +472,16 @@
         sponsorForm.reset();
       });
     }
+
+    initScrollReveal();
   }
 
   global.LatimojongApp = {
     initLandingPage: initLandingPage,
     initMobileNav: initMobileNav,
     speakIndigenousSentence: speakIndigenousSentence,
-    playFriendlyChime: playFriendlyChime
+    playFriendlyChime: playFriendlyChime,
+    openAccessibleModal: openAccessibleModal,
+    closeAccessibleModal: closeAccessibleModal
   };
 })(window);

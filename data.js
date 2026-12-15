@@ -799,8 +799,27 @@
     }
   ];
 
+  // --- Consistent Vector SVG Icons (2px stroke, aria-hidden for decorative use beside text) ---
+  const ICON_PATHS = {
+    speaker: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3L2 6"/><path d="M22 6l-3-3"/>',
+    mic: '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
+    sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M5 19l.8 2.2L8 22l-2.2.8L5 25l-.8-2.2L2 22l2.2-.8L5 19z"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+    award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+    arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>'
+  };
+
+  function icon(name, extraClass) {
+    const body = ICON_PATHS[name] || ICON_PATHS.sparkles;
+    const cls = 'ui-icon' + (extraClass ? ' ' + extraClass : '');
+    return `<svg viewBox="0 0 24 24" class="${cls}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
   // --- Custom Crisp Inline SVGs for all 10 Endemic Animals ---
-  function renderAnimalSVG(animalId, hotspots, discoveredIds) {
+  function renderAnimalSVG(animalId, hotspots, discoveredIds, selectedHotspotId) {
     const discoveredSet = new Set(discoveredIds || []);
     const hsList = hotspots || [];
 
@@ -994,9 +1013,11 @@
     const hotspotsMarkup = hsList
       .map(function (hs, idx) {
         const isDone = discoveredSet.has(hs.id);
+        const isSel = selectedHotspotId && selectedHotspotId === hs.id;
         return `
-          <g class="svg-hotspot ${isDone ? 'is-discovered' : ''}" data-hotspot-id="${hs.id}" role="button" tabindex="0" aria-label="Titik anatomi ${hs.title}">
+          <g class="svg-hotspot ${isDone ? 'is-discovered' : ''} ${isSel ? 'is-selected' : ''}" data-hotspot-id="${hs.id}" role="button" tabindex="0" aria-label="Titik anatomi ${hs.title}" aria-pressed="${isSel ? 'true' : 'false'}">
             <circle cx="${hs.x}" cy="${hs.y}" r="8" class="hotspot-pulse"/>
+            ${isSel ? `<circle cx="${hs.x}" cy="${hs.y}" r="8.8" class="hotspot-halo"/>` : ''}
             <circle cx="${hs.x}" cy="${hs.y}" r="5.2" class="hotspot-dot"/>
             <text x="${hs.x}" y="${hs.y + 1.8}" text-anchor="middle" class="hotspot-num">${isDone ? '✓' : idx + 1}</text>
           </g>`;
@@ -1226,6 +1247,7 @@
     MOUNTAINS: MOUNTAINS,
     DEFAULT_PACKAGES: DEFAULT_PACKAGES,
     DEFAULT_STORIES: DEFAULT_STORIES,
+    icon: icon,
     renderAnimalSVG: renderAnimalSVG,
     renderMountainBadgeSVG: renderMountainBadgeSVG,
     getPackages: getPackages,
