@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Latimojong — Jejak Alam &amp; Tradisi Sulawesi Selatan | Course Interaktif SD</title>
+  <meta name="description" content="Platform pembelajaran digital interaktif siswa SD kelas 1–6 untuk menjelajahi 5 gunung Sulawesi Selatan, bahasa daerah, bertahan hidup di hutan, dan anatomi satwa endemik.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="bg-motion-canvas" aria-hidden="true"></canvas>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="index.html" class="brand-logo" aria-label="Latimojong Beranda">
+          <span class="brand-mark">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 19L9.5 7L14 14L17 9.5L21 19H3Z" fill="#545033"/>
+              <circle cx="17.5" cy="5.5" r="2.2" fill="#D87355"/>
+            </svg>
+          </span>
+          <span>Latimojong</span>
+        </a>
+
+        <nav id="primary-nav" class="nav-links" aria-label="Navigasi Utama">
+          <a href="#kurikulum-5-gunung">Kurikulum 5 Gunung</a>
+          <a href="#paket-belajar">Paket Belajar</a>
+          <a href="#cerita-satwa">Cerita Satwa</a>
+        </nav>
+
+        <div class="header-actions">
+          <a href="login.html" id="header-primary-cta" class="btn btn-primary btn-sm">Masuk / Mulai Belajar</a>
+          <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-expanded="false" aria-controls="primary-nav">Menu</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero Section -->
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div>
+              <span class="pill pill-olive">Kurikulum Merdeka IPAS &amp; P5 • SD Kelas 1–6</span>
+            </div>
+            <h1 class="hero-title">
+              Jelajahi <span>5 Gunung Sulawesi</span>, Pahami Alam &amp; Kenali Satwa Endemik dalam Satu Course Interaktif
+            </h1>
+            <p class="hero-sub">
+              Siswa SD (kelas 1–6) cukup masuk akun, memilih paket belajar, lalu mendaki secara bertahap dari Gunung Bulusaraung hingga Puncak Latimojong. Di setiap gunung, anak berlatih bahasa daerah, misi bertahan hidup di hutan, dan anatomi satwa endemik yang selaras dengan Kurikulum Merdeka.
+            </p>
+            <div class="hero-ctas">
+              <a href="login.html?package=free-bulusaraung" class="btn btn-primary">Daftar &amp; Klaim Paket Gratis</a>
+              <a href="#paket-belajar" class="btn btn-secondary">Lihat Paket Belajar</a>
+            </div>
+            <div class="hero-flow-strip" aria-label="Alur Mulai Belajar">
+              <div class="flow-mini-card">
+                <strong>1. Masuk Akun Siswa</strong>
+                Pilih Fase A (1–2), B (3–4), atau C (5–6).
+              </div>
+              <div class="flow-mini-card">
+                <strong>2. Pilih Paket Belajar</strong>
+                Klaim gratis Bulusaraung atau buka 5 gunung.
+              </div>
+              <div class="flow-mini-card">
+                <strong>3. Jelajah 4 Tahap</strong>
+                Bahasa adat, survival, satwa, &amp; voucher O2O.
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Course & Endemic Fauna Preview Card -->
+          <aside class="bento-card preview-card" aria-label="Pratinjau Interaktif Kurikulum 5 Gunung">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+              <strong style="font-family:var(--font-display);font-size:1.05rem;">Pratinjau Interaktif: 5 Gunung &amp; Anatomi Satwa</strong>
+              <span class="pill pill-terra">Ketuk Titik Nomor</span>
+            </div>
+            <div id="hero-elev-tabs" class="elevation-tabs" role="tablist" aria-label="Pilih Gunung Pratinjau"></div>
+            <div id="hero-preview-body" class="preview-body"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- About Us & Business Model -->
+      <section class="section" id="tentang-ekosistem">
+        <div class="container">
+          <div class="section-header">
+            <span class="pill pill-olive">100% Digital • Asset-Light EdTech Sulawesi Selatan</span>
+            <h2>Satu Ekosistem Hidup: Hutan, Cagar Alam, Tradisi &amp; Teknologi</h2>
+            <p>Latimojong Academy menghubungkan pembelajaran IPAS &amp; P5 di layar dengan pelestarian cagar alam nyata di Sulawesi Selatan melalui empat model nilai berkelanjutan.</p>
+          </div>
+          <div class="bento-4">
+            <article class="bento-card">
+              <span class="pill pill-success">B2P • Gerbang Orang Tua</span>
+              <h3 style="margin:0.7rem 0 0.4rem;">Gratis Coba, Aman bagi Anak</h3>
+              <p style="margin:0;font-size:0.92rem;color:var(--navy-muted);">Sub-Course 1 Bulusaraung gratis diklaim setelah masuk akun. Membuka Gunung 2–5 melewati verifikasi perkalian orang tua dan laporan belajar mini.</p>
+            </article>
+            <article class="bento-card">
+              <span class="pill pill-olive">B2B • Lisensi Sekolah BOS</span>
+              <h3 style="margin:0.7rem 0 0.4rem;">Mode Proyektor &amp; Rapor P5</h3>
+              <p style="margin:0;font-size:0.92rem;color:var(--navy-muted);">Lisensi SD kompatibel dana media digital BOS dengan uji coba gratis 14 hari, Mode Proyektor Kelas, dan penilaian IPAS otomatis.</p>
+            </article>
+            <article class="bento-card">
+              <span class="pill pill-terra">B2G / CSR • Sponsor Rute</span>
+              <h3 style="margin:0.7rem 0 0.4rem;">Dukungan Konservasi Rute</h3>
+              <p style="margin:0;font-size:0.92rem;color:var(--navy-muted);">Dinas pariwisata, KSDA, dan mitra CSR mendanai produksi rute digital (Rp25–75 juta/gunung) untuk edukasi konservasi sejak dini.</p>
+            </article>
+            <article class="bento-card">
+              <span class="pill pill-navy">O2O • Voucher Ekowisata</span>
+              <h3 style="margin:0.7rem 0 0.4rem;">Lulus Puncak = Diskon Nyata</h3>
+              <p style="margin:0;font-size:0.92rem;color:var(--navy-muted);">Setiap puncak gunung menghasilkan kode voucher diskon keluarga ke Bantimurung, Malino, atau Enrekang (komisi afiliasi 5%–10%).</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5-Mountain Sub-Courses Architecture -->
+      <section class="section" id="kurikulum-5-gunung">
+        <div class="container">
+          <div class="section-header">
+            <span class="pill pill-terra">Arsitektur Pedagogis • 4 Tahap per Gunung</span>
+            <h2>5 Sub-Course Gunung Sulawesi Selatan</h2>
+            <p>Setiap gunung adalah 1 sub-course linier: (1) Bahasa Adat Basecamp, (2) Tantangan Survival 5 Detik, (3) Ketuk Anatomi 2 Satwa Endemik, dan (4) Milestone Kalimat Puncak.</p>
+          </div>
+          <div id="curriculum-grid" class="mountain-strip"></div>
+        </div>
+      </section>
+
+      <!-- Packages Showcase -->
+      <section class="section" id="paket-belajar">
+        <div class="container">
+          <div class="section-header">
+            <span class="pill pill-olive">B2C Keluarga &amp; B2B Sekolah Dasar</span>
+            <h2>Pilih Paket Belajar Latimojong</h2>
+            <p>Masuk akun terlebih dahulu untuk mengaktifkan Paket Gratis Gunung Bulusaraung atau membuka seluruh ekspedisi 5 gunung Sulawesi Selatan.</p>
+          </div>
+          <div id="packages-grid" class="bento-4"></div>
+
+          <div class="sponsor-banner">
+            <div style="max-width:650px;">
+              <span class="pill pill-navy">Kemitraan B2G / CSR Daerah</span>
+              <h3 style="margin:0.55rem 0 0.3rem;">Sponsori Rute Digital Gunung Sulawesi Selatan (Rp25.000.000 – Rp75.000.000 / Rute)</h3>
+              <p style="margin:0;font-size:0.93rem;color:var(--navy-muted);">Terbuka untuk Dinas Pariwisata, BKSDA, dan program CSR untuk mendanai modul konservasi daerah serta menyalurkan beasiswa akses ke SD mitra.</p>
+            </div>
+            <button type="button" id="open-sponsor-btn" class="btn btn-olive">Ajukan Kemitraan B2G / CSR</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Microblog / Field Notes -->
+      <section class="section" id="cerita-satwa">
+        <div class="container">
+          <div class="section-header">
+            <span class="pill pill-terra">Catatan Lapangan &amp; Cerita Satwa</span>
+            <h2>Kisah Konservasi &amp; 10 Satwa Endemik Sulawesi Selatan</h2>
+            <p>Bacaan singkat ramah anak tentang cagar alam Bantimurung–Karaenta, kabut pinus Bawakaraeng, hingga Hutan Lumut Latimojong.</p>
+          </div>
+          <div id="stories-grid" class="bento-2"></div>
+        </div>
+      </section>
+
+      <!-- Social Proof (Clearly Labeled Demo Content) -->
+      <section class="section" id="testimoni">
+        <div class="container">
+          <div class="section-header">
+            <span class="demo-disclaimer">Konten Demonstrasi — Bukan Ulasan Terverifikasi</span>
+            <h2>Dukungan Guru, Orang Tua &amp; Mitra Konservasi</h2>
+            <p>Contoh skenario penggunaan Latimojong Academy di ruang kelas IPAS Makassar, rumah keluarga, dan kawasan ekowisata Sulawesi Selatan.</p>
+          </div>
+          <div class="bento-3">
+            <article class="testimonial-card">
+              <span class="demo-disclaimer">Contoh Testimoni Demo • Guru IPAS SD</span>
+              <p style="margin:0;font-size:0.95rem;">"Mode Proyektor Kelas membuat siswa kelas 4 langsung paham hubungan sungai karst Bantimurung dan pelestarian Kupu-Kupu Raja tanpa bosan membaca teks panjang."</p>
+              <div>
+                <strong>Ibu Sartika, S.Pd.</strong><br>
+                <span style="font-size:0.84rem;color:var(--navy-muted);">Guru IPAS SD Negeri di Makassar</span>
+              </div>
+            </article>
+            <article class="testimonial-card">
+              <span class="demo-disclaimer">Contoh Testimoni Demo • Orang Tua</span>
+              <p style="margin:0;font-size:0.95rem;">"Anak saya belajar mengucapkan 'Tabe'' dalam bahasa Makassar dengan percaya diri, lalu kami memakai voucher puncak Bulusaraung saat berlibur ke Bantimurung."</p>
+              <div>
+                <strong>Bapak Hendra &amp; Nisa (Kelas 3 SD)</strong><br>
+                <span style="font-size:0.84rem;color:var(--navy-muted);">Orang Tua Siswa di Gowa</span>
+              </div>
+            </article>
+            <article class="testimonial-card">
+              <span class="demo-disclaimer">Contoh Testimoni Demo • Mitra Konservasi</span>
+              <p style="margin:0;font-size:0.95rem;">"Mengenalkan Anoa Pegunungan, Tarsius, dan Rangkong Julang lewat anatomi interaktif membantu anak mengenal kekayaan Sulawesi Selatan sejak bangku SD."</p>
+              <div>
+                <strong>Tim Edukasi Konservasi Sulsel</strong><br>
+                <span style="font-size:0.84rem;color:var(--navy-muted);">Mitra Wisata Alam &amp; Pelestarian</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <strong style="font-family:var(--font-display);font-size:1.3rem;">Latimojong Academy</strong>
+          <p style="color:#D3BBA3;font-size:0.92rem;max-width:42ch;">Platform edutainment digital 100% bebas kertas untuk mengenalkan 5 gunung, bahasa adat, dan 10 satwa endemik Sulawesi Selatan bagi siswa SD kelas 1–6.</p>
+        </div>
+        <div>
+          <strong style="display:block;margin-bottom:0.6rem;">Navigasi</strong>
+          <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:0.4rem;font-size:0.92rem;">
+            <li><a href="#kurikulum-5-gunung">Kurikulum 5 Gunung</a></li>
+            <li><a href="#paket-belajar">Paket Belajar</a></li>
+            <li><a href="login.html">Masuk / Daftar Siswa</a></li>
+            <li><a href="course.html">Dasbor Ekspedisi Course</a></li>
+            <li><a href="admin.html">Portal Admin Demo</a></li>
+          </ul>
+        </div>
+        <div>
+          <strong style="display:block;margin-bottom:0.6rem;">Kontak &amp; Basis Operasi</strong>
+          <p style="margin:0 0 0.5rem;font-size:0.92rem;color:#D3BBA3;">Makassar, Sulawesi Selatan<br>halo@latimojong-academy.id</p>
+          <p style="margin:0;font-size:0.82rem;color:#A99E8E;">&copy; 2026 Latimojong: Jejak Alam &amp; Tradisi Sulawesi Selatan. Seluruh autentikasi &amp; transaksi bersifat simulasi lokal.</p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Story Reader Modal -->
+  <div id="story-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="story-modal-title">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close" data-close-modal="story-modal" aria-label="Tutup cerita">&times;</button>
+      <div id="story-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Parent Gate & Checkout Modal -->
+  <div id="checkout-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close" data-close-modal="checkout-modal" aria-label="Tutup checkout">&times;</button>
+      <div id="checkout-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- B2G / CSR Sponsorship Modal -->
+  <div id="sponsor-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sponsor-modal-title">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close" data-close-modal="sponsor-modal" aria-label="Tutup formulir sponsor">&times;</button>
+      <span class="pill pill-olive">Kemitraan B2G / CSR</span>
+      <h3 id="sponsor-modal-title" style="margin:0.65rem 0 0.4rem;">Pengajuan Sponsor Rute Gunung</h3>
+      <p style="margin:0 0 1rem;font-size:0.9rem;color:var(--navy-muted);">Nilai sponsor rute digital: Rp25.000.000 – Rp75.000.000 per rute gunung. Data pengajuan tersimpan lokal untuk demo.</p>
+      <form id="sponsor-form">
+        <div class="form-group">
+          <label class="form-label" for="sp-org">Nama Instansi / Perusahaan CSR</label>
+          <input id="sp-org" type="text" class="form-control" placeholder="Contoh: Dinas Pariwisata Sulsel / PT ..." required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="sp-route">Pilih Rute Gunung</label>
+          <select id="sp-route" class="form-control">
+            <option>Gunung Bulusaraung (Maros-Pangkep)</option>
+            <option>Gunung Bawakaraeng (Gowa)</option>
+            <option>Gunung Lompobattang (Gowa-Bantaeng)</option>
+            <option>Gunung Nona / Bambapuang (Enrekang)</option>
+            <option>Gunung Latimojong (Enrekang-Luwu)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="sp-email">Email Kontak Resmi</label>
+          <input id="sp-email" type="email" class="form-control" placeholder="kemitraan@instansi.go.id" required>
+        </div>
+        <div id="sponsor-feedback" class="alert alert-success" style="display:none;">Terima kasih! Pengajuan kemitraan B2G/CSR tercatat di log demo lokal.</div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Kirim Pengajuan Kemitraan</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" defer></script>
+  <script src="js/data.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/motion.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      if (window.LatimojongApp) window.LatimojongApp.initLandingPage();
+    });
+  </script>
+</body>
+</html>
