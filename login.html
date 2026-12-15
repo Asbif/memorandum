@@ -3,348 +3,363 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Masuk &amp; Pilih Paket Belajar — Latimojong Academy</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="description" content="Masuk atau daftar untuk memulai ekspedisi digital Latimojong Board">
+  <title>Masuk / Daftar - Latimojong Board</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <canvas id="bg-motion-canvas" aria-hidden="true"></canvas>
-
-  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
-  <div class="page-shell">
-    <header class="site-header">
-      <div class="container header-inner">
-        <a href="index.html" class="brand-logo">
-          <span class="brand-mark">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M3 19L9.5 7L14 14L17 9.5L21 19H3Z" fill="#545033"/>
-              <circle cx="17.5" cy="5.5" r="2.2" fill="#D87355"/>
-            </svg>
-          </span>
-          <span>Latimojong</span>
-        </a>
-        <nav class="nav-links" aria-label="Navigasi">
-          <a href="index.html">Beranda</a>
-          <a href="index.html#kurikulum-5-gunung">5 Gunung Sulsel</a>
-          <a href="admin.html">Admin Demo</a>
-        </nav>
-        <div class="header-actions">
-          <a href="index.html" class="btn btn-secondary btn-sm">Kembali ke Beranda</a>
-        </div>
-      </div>
-    </header>
-
-    <main id="main-content" class="section">
-      <div class="container">
-        <div class="step-pills" aria-label="Tahapan Masuk Belajar">
-          <span id="step-pill-1" class="step-pill is-active">1. Akun Siswa</span>
-          <span id="step-pill-2" class="step-pill">2. Pilih Paket</span>
-          <span class="step-pill">3. Jelajah 5 Gunung</span>
-        </div>
-        <div class="alert alert-warning" role="note">
-          <strong>Catatan Demonstrasi:</strong> Sistem masuk, pendaftaran akun siswa/orang tua, dan pembayaran QRIS/e-Wallet pada halaman ini bersifat <strong>simulasi lokal via <code>localStorage</code> browser</strong> (bukan autentikasi produksi).
-        </div>
-
-        <!-- Step 1: Login / Register Gate -->
-        <section id="auth-gate-view" class="bento-2">
-          <div class="bento-card">
-            <span class="pill pill-terra">Langkah 1 dari 2 • Akun Siswa / Orang Tua</span>
-            <h1 style="font-size:1.75rem;margin:0.7rem 0 0.4rem;">Daftar Cepat &amp; Mulai Ekspedisi</h1>
-            <p style="color:var(--navy-muted);margin-bottom:1.25rem;">Buat akun demo siswa dalam 10 detik dan pilih Fase Kelas (Kurikulum Merdeka) sebelum memilih paket belajar.</p>
-
-            <form id="register-form">
-              <div class="form-group">
-                <label class="form-label" for="reg-name">Nama Siswa</label>
-                <input id="reg-name" type="text" class="form-control" placeholder="Contoh: Andi Tenri" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="reg-email">Email atau Username Siswa / Orang Tua</label>
-                <input id="reg-email" type="text" class="form-control" placeholder="Contoh: andi.tenri@belajar.id" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="reg-phase">Pilih Fase Kelas SD</label>
-                <select id="reg-phase" class="form-control">
-                  <option value="A">Fase A — Kelas 1–2 SD (Usia 6–8 tahun)</option>
-                  <option value="B">Fase B — Kelas 3–4 SD (Usia 8–10 tahun)</option>
-                  <option value="C">Fase C — Kelas 5–6 SD (Usia 10–12 tahun)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="reg-school">Nama Sekolah (Opsional)</label>
-                <input id="reg-school" type="text" class="form-control" placeholder="Contoh: SDN Makassar">
-              </div>
-              <div id="reg-error" class="alert alert-error" style="display:none;"></div>
-              <button type="submit" class="btn btn-primary" style="width:100%;">Masuk &amp; Lanjut Pilih Paket</button>
-            </form>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:1.25rem;">
-            <div class="bento-card">
-              <span class="pill pill-olive">Sudah Pernah Daftar Demo?</span>
-              <h2 style="font-size:1.4rem;margin:0.65rem 0 0.4rem;">Masuk dengan Akun Terdaftar</h2>
-              <form id="login-form">
-                <div class="form-group">
-                  <label class="form-label" for="login-identifier">Email atau Nama Siswa</label>
-                  <input id="login-identifier" type="text" class="form-control" placeholder="Masukkan email/nama akun demo..." required>
-                </div>
-                <div id="login-error" class="alert alert-error" style="display:none;"></div>
-                <button type="submit" class="btn btn-olive" style="width:100%;">Masuk Akun Siswa</button>
-              </form>
-            </div>
-
-            <div class="bento-card" style="background:var(--olive-soft);">
-              <strong style="font-family:var(--font-display);font-size:1.05rem;">Coba Instan 1 Klik (Akun Demo Tersedia):</strong>
-              <p style="font-size:0.88rem;color:var(--navy-muted);margin:0.3rem 0 0.85rem;">Klik salah satu profil demo di bawah untuk langsung melihat alur siswa atau langsung masuk ke dashboard course.</p>
-              <div id="quick-demo-users" style="display:flex;flex-direction:column;gap:0.55rem;"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Step 2: Package Selection & Checkout Gate (Shown after login if no package or upgrading) -->
-        <section id="package-gate-view" style="display:none;">
-          <div class="bento-card" style="margin-bottom:1.5rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;">
-            <div>
-              <span class="pill pill-success">Akun Aktif • Langkah 2 dari 2</span>
-              <h2 id="welcome-student-title" style="margin:0.5rem 0 0.2rem;">Pilih Paket Belajar Anda</h2>
-              <p id="welcome-student-meta" style="margin:0;color:var(--navy-muted);font-size:0.93rem;"></p>
-            </div>
-            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-              <a href="course.html" id="goto-course-direct" class="btn btn-olive btn-sm" style="display:none;">Lanjut ke Course Saya</a>
-              <button type="button" id="logout-btn" class="btn btn-secondary btn-sm">Ganti Akun</button>
-            </div>
-          </div>
-
-          <div id="gate-packages-grid" class="bento-4"></div>
-        </section>
-      </div>
-    </main>
-  </div>
-
-  <!-- Parent Gate + Checkout Simulation Modal -->
-  <div id="gate-checkout-modal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-dialog">
-      <button type="button" class="modal-close" id="close-gate-modal" aria-label="Tutup">&times;</button>
-      <div id="gate-checkout-body"></div>
-    </div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" defer></script>
-  <script src="js/data.js" defer></script>
-  <script src="js/auth.js" defer></script>
-  <script src="js/motion.js" defer></script>
+  
   <script>
-    window.addEventListener('DOMContentLoaded', function () {
-      if (window.LatimojongMotion) window.LatimojongMotion.init('bg-motion-canvas');
-
-      const Data = window.LatimojongData;
-      const Auth = window.LatimojongAuth;
-      const params = new URLSearchParams(window.location.search);
-      const preselectedPkgId = params.get('package');
-
-      const authGateView = document.getElementById('auth-gate-view');
-      const pkgGateView = document.getElementById('package-gate-view');
-      const modal = document.getElementById('gate-checkout-modal');
-      const modalBody = document.getElementById('gate-checkout-body');
-
-      document.getElementById('close-gate-modal').addEventListener('click', function () {
-        modal.classList.remove('is-open');
-      });
-      modal.addEventListener('click', function (ev) {
-        if (ev.target === modal) modal.classList.remove('is-open');
-      });
-      document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape') modal.classList.remove('is-open');
-      });
-
-      function renderQuickDemoUsers() {
-        const wrap = document.getElementById('quick-demo-users');
-        const users = Data.getUsers().slice(0, 4);
-        wrap.innerHTML = users.map(function (u) {
-          const pkgLabel = u.activePackageId
-            ? (Data.getPackages().find(function (p) { return p.id === u.activePackageId; }) || { name: u.activePackageId }).name
-            : 'Belum ada paket';
-          return `
-            <button type="button" class="btn btn-secondary btn-sm quick-user-btn" data-user-email="${u.email}" style="justify-content:space-between;">
-              <span>${u.name} (${Data.GRADE_PHASES[u.gradePhase].short})</span>
-              <span style="font-size:0.78rem;color:var(--olive-dark);">${pkgLabel}</span>
-            </button>
-          `;
-        }).join('');
-
-        wrap.querySelectorAll('.quick-user-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            const res = Auth.loginByEmailOrId(btn.getAttribute('data-user-email'));
-            if (res.ok) onAuthenticated(res.user);
-          });
-        });
-      }
-      renderQuickDemoUsers();
-
-      function onAuthenticated(user) {
-        // Redirect directly to course.html if user already has an active package and didn't choose a new package query
-        if (user.activePackageId && !preselectedPkgId) {
-          window.location.href = 'course.html';
-          return;
-        }
-        showPackageSelectionGate(user);
-        if (preselectedPkgId) {
-          const pkg = Data.getPackages().find(function (p) { return p.id === preselectedPkgId; });
-          if (pkg && user.activePackageId !== pkg.id) {
-            triggerPackageCheckout(pkg, user);
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#F6F1EB',
+            beige: '#D3BBA3',
+            olive: '#8B865C',
+            terracotta: '#D87355',
+            navy: '#0F1B36'
           }
         }
       }
+    }
+  </script>
+</head>
+<body class="bg-cream min-h-screen flex flex-col">
+  
+  <!-- Navigation -->
+  <nav class="bg-cream/95 backdrop-blur-sm border-b border-beige">
+    <div class="container mx-auto px-4 py-4">
+      <div class="flex items-center gap-3">
+        <span class="text-3xl">🏔️</span>
+        <div>
+          <h1 class="text-2xl font-bold text-navy">Latimojong Board</h1>
+          <p class="text-xs text-olive">Masuk untuk memulai ekspedisi</p>
+        </div>
+      </div>
+    </div>
+  </nav>
 
-      function showPackageSelectionGate(user) {
-        authGateView.style.display = 'none';
-        pkgGateView.style.display = 'block';
-        document.getElementById('step-pill-1').classList.remove('is-active');
-        document.getElementById('step-pill-2').classList.add('is-active');
-        document.getElementById('welcome-student-title').textContent = 'Halo, ' + user.name + '! Pilih Paket Belajarmu';
-        document.getElementById('welcome-student-meta').textContent =
-          Data.GRADE_PHASES[user.gradePhase].label + ' • ' + (user.schoolName || 'SD Sulawesi Selatan');
+  <!-- Main Content -->
+  <main class="flex-1 flex items-center justify-center py-12 px-4">
+    <div class="w-full max-w-2xl">
+      
+      <!-- Auth Form Section -->
+      <section id="auth-section" class="bg-white rounded-2xl shadow-xl p-8">
+        <div class="text-center mb-8">
+          <h2 class="text-3xl font-bold text-navy mb-2">Mulai Ekspedisimu</h2>
+          <p class="text-olive">Masuk atau daftar untuk menjelajahi 5 gunung Sulawesi Selatan</p>
+        </div>
 
-        const directBtn = document.getElementById('goto-course-direct');
-        if (user.activePackageId) {
-          directBtn.style.display = 'inline-flex';
-        } else {
-          directBtn.style.display = 'none';
-        }
-
-        const pkgs = Data.getPackages();
-        const grid = document.getElementById('gate-packages-grid');
-        grid.innerHTML = pkgs.map(function (pkg) {
-          const isCurrent = user.activePackageId === pkg.id;
-          return `
-            <article class="package-card ${pkg.highlight ? 'is-featured' : ''}">
-              <div>
-                <span class="pill ${pkg.tier === 'free' ? 'pill-success' : (pkg.highlight ? 'pill-terra' : 'pill-olive')}">${pkg.badge}</span>
-                <h3 style="margin:0.75rem 0 0.3rem;">${pkg.name}</h3>
-                <div class="price-row">${pkg.priceLabel} <span class="price-cycle">${pkg.billingCycle}</span></div>
-                <p style="font-size:0.88rem;color:var(--navy-muted);margin:0.5rem 0 0.9rem;">${pkg.description}</p>
-                <ul class="feature-list">
-                  ${(pkg.features || []).map(function (f) { return `<li>${Data.icon('check', 'ui-icon-sm')}<span>${f}</span></li>`; }).join('')}
-                </ul>
-              </div>
-              <button type="button" class="btn ${pkg.highlight ? 'btn-primary' : 'btn-olive'} gate-pkg-btn" data-pkg-id="${pkg.id}" style="width:100%;">
-                ${isCurrent ? Data.icon('check', 'ui-icon-sm') + '<span>Paket Aktif — Masuk Course</span>' : pkg.ctaText}
-              </button>
-            </article>
-          `;
-        }).join('');
-
-        grid.querySelectorAll('.gate-pkg-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            const id = btn.getAttribute('data-pkg-id');
-            if (user.activePackageId === id) {
-              window.location.href = 'course.html';
-              return;
-            }
-            const pkg = Data.getPackages().find(function (p) { return p.id === id; });
-            if (pkg) triggerPackageCheckout(pkg, user);
-          });
-        });
-      }
-
-      function triggerPackageCheckout(pkg, user) {
-        if (pkg.tier === 'free') {
-          Auth.activatePackageForCurrentUser(pkg.id, 'Aktivasi Gratis B2P');
-          window.location.href = 'course.html';
-          return;
-        }
-
-        const challenge = Auth.createParentChallenge();
-        modalBody.innerHTML = `
-          <span class="pill pill-terra">Gerbang Orang Tua &amp; Simulasi Checkout</span>
-          <h3 style="margin:0.7rem 0 0.25rem;">${pkg.name}</h3>
-          <p style="margin:0 0 1rem;color:var(--navy-muted);font-size:0.92rem;">
-            Total: <strong>${pkg.priceLabel} ${pkg.billingCycle}</strong> • Untuk akun: <strong>${user.name}</strong>
-          </p>
-          <div class="alert alert-info">
-            Sesuai prinsip keamanan anak Latimojong, pembelian paket berbayar atau aktivasi sekolah memerlukan verifikasi orang tua/guru.
+        <form id="auth-form" class="space-y-6">
+          <div>
+            <label class="block text-sm font-medium text-navy mb-2">Nama Siswa <span class="text-terracotta">*</span></label>
+            <input type="text" name="name" id="student-name" required
+                   class="w-full px-4 py-3 rounded-xl border-2 border-beige focus:border-terracotta focus:outline-none"
+                   placeholder="contoh: Aisyah Putri">
           </div>
-          <div class="form-group">
-            <label class="form-label" for="gate-pg-input">Verifikasi Dewasa: Berapa hasil <strong>${challenge.questionText}</strong></label>
-            <input id="gate-pg-input" type="number" class="form-control" placeholder="Ketik angka jawaban...">
+
+          <div>
+            <label class="block text-sm font-medium text-navy mb-2">Email / Username <span class="text-terracotta">*</span></label>
+            <input type="email" name="email" id="student-email" required
+                   class="w-full px-4 py-3 rounded-xl border-2 border-beige focus:border-terracotta focus:outline-none"
+                   placeholder="contoh: aisyah@email.com">
           </div>
-          <div class="form-group">
-            <label class="form-label" for="gate-pg-method">Metode Pembayaran Simulasi</label>
-            <select id="gate-pg-method" class="form-control">
-              <option value="QRIS Simulasi">QRIS Instan (Simulasi)</option>
-              <option value="e-Wallet GoPay/OVO Simulasi">e-Wallet (Simulasi)</option>
-              ${pkg.tier === 'school' ? '<option value="Uji Coba Sekolah 14 Hari (Dana BOS)">Uji Coba Gratis 14 Hari / Dana BOS</option>' : ''}
+
+          <div>
+            <label class="block text-sm font-medium text-navy mb-2">Fase Kelas <span class="text-terracotta">*</span></label>
+            <select name="gradePhase" id="grade-phase" required
+                    class="w-full px-4 py-3 rounded-xl border-2 border-beige focus:border-terracotta focus:outline-none appearance-none bg-white">
+              <option value="">Pilih Fase Kelas</option>
+              <option value="A">Fase A — Kelas 1-2 (Usia 6-7)</option>
+              <option value="B">Fase B — Kelas 3-4 (Usia 8-9)</option>
+              <option value="C">Fase C — Kelas 5-6 (Usia 10-11)</option>
             </select>
           </div>
-          <div id="gate-pg-err" class="alert alert-error" style="display:none;"></div>
-          <button type="button" id="gate-pg-submit" class="btn btn-primary" style="width:100%;">Konfirmasi &amp; Masuk ke Dashboard Course</button>
-        `;
-        modal.classList.add('is-open');
 
-        document.getElementById('gate-pg-submit').addEventListener('click', function () {
-          const val = Number(document.getElementById('gate-pg-input').value);
-          const err = document.getElementById('gate-pg-err');
-          if (val !== challenge.answer) {
-            err.textContent = 'Jawaban perkalian belum tepat. Minta pendampingan orang tua atau hitung ulang.';
-            err.style.display = 'block';
+          <button type="submit" 
+                  class="w-full bg-terracotta hover:bg-[#C86345] text-white font-bold py-3 px-6 rounded-xl transition-colors text-lg">
+            Masuk / Daftar
+          </button>
+        </form>
+
+        <p class="text-center text-xs text-olive mt-6">
+          ⚠️ Demo: Autentikasi menggunakan <code class="bg-cream px-1 rounded">localStorage</code> browser — tidak untuk production
+        </p>
+      </section>
+
+      <!-- Package Selection Section (shown after login) -->
+      <section id="package-section" class="hidden bg-white rounded-2xl shadow-xl p-8 mt-6">
+        <div class="text-center mb-8">
+          <h2 class="text-3xl font-bold text-navy mb-2">Pilih Paket Ekspedisi</h2>
+          <p class="text-olive">Selamat datang, <span id="welcome-name" class="font-bold text-navy"></span>!</p>
+        </div>
+
+        <div class="space-y-4 mb-8" id="package-cards">
+          <!-- Packages rendered by JS -->
+        </div>
+
+        <div class="border-t border-beige pt-6">
+          <p class="text-center text-sm text-olive mb-4">Paket berbayar memerlukan verifikasi orang tua</p>
+          <button id="parent-gate-btn" class="w-full bg-olive hover:bg-[#7A7548] text-white font-bold py-3 px-6 rounded-xl transition-colors hidden">
+            🔐 Verifikasi Orang Tua & Beli Paket
+          </button>
+        </div>
+      </section>
+
+      <!-- Parent Gate Modal -->
+      <div id="parent-gate-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-cream rounded-2xl max-w-md w-full p-8">
+          <h3 class="text-2xl font-bold text-navy mb-4 text-center">🔐 Verifikasi Orang Tua</h3>
+          <p class="text-olive mb-6 text-center">Untuk keamanan, silakan jawab soal perkalian berikut:</p>
+          
+          <div class="text-center mb-6">
+            <div class="text-4xl font-bold text-navy" id="math-question">7 × 8 = ?</div>
+          </div>
+          
+          <input type="number" id="parent-answer" 
+                 class="w-full px-4 py-3 rounded-xl border-2 border-beige focus:border-terracotta focus:outline-none text-center text-2xl font-bold"
+                 placeholder="Jawaban">
+          
+          <div class="flex gap-3 mt-6">
+            <button onclick="document.getElementById('parent-gate-modal').classList.add('hidden')"
+                    class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              Batal
+            </button>
+            <button onclick="LoginApp.verifyParentGate()"
+                    class="flex-1 bg-terracotta hover:bg-[#C86345] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              Verifikasi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Demo Checkout Modal -->
+      <div id="checkout-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-cream rounded-2xl max-w-md w-full p-8 relative">
+          <button onclick="document.getElementById('checkout-modal').classList.add('hidden')"
+                  class="absolute top-4 right-4 text-3xl text-olive hover:text-navy">&times;</button>
+          
+          <h3 class="text-2xl font-bold text-navy mb-4 text-center" id="checkout-title">Checkout Paket</h3>
+          <p class="text-olive mb-6 text-center" id="checkout-desc"></p>
+          
+          <div class="bg-white rounded-xl p-4 mb-6">
+            <div class="flex justify-between mb-2">
+              <span class="text-navy" id="checkout-package"></span>
+              <span class="font-bold text-terracotta text-xl" id="checkout-price"></span>
+            </div>
+            <div class="text-xs text-olive">Pembayaran demo: otomatis aktifkan paket</div>
+          </div>
+          
+          <div class="flex gap-3">
+            <button onclick="document.getElementById('checkout-modal').classList.add('hidden')"
+                    class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              Batal
+            </button>
+            <button onclick="LoginApp.confirmPurchase()"
+                    class="flex-1 bg-terracotta hover:bg-[#C86345] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              Konfirmasi & Aktifkan
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gradient-to-br from-navy to-[#1a2947] text-white py-6">
+    <div class="container mx-auto px-4 text-center text-sm opacity-70">
+      <p>&copy; 2026 Latimojong Board. Demo platform untuk Kurikulum Merdeka IPAS & P5.</p>
+      <p class="mt-1">⚠️ Authentikasi menggunakan localStorage (demo only)</p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // Login App Logic
+    const LoginApp = {
+      selectedPackage: null,
+      mathAnswer: null,
+
+      init() {
+        this.checkExistingAuth();
+        this.bindEvents();
+      },
+
+      checkExistingAuth() {
+        const user = AuthManager.getCurrentUser();
+        if (user) {
+          if (AuthManager.hasActivePackage()) {
+            window.location.href = 'course.html';
+          } else {
+            this.showPackageSelection(user);
+          }
+        }
+      },
+
+      bindEvents() {
+        document.getElementById('auth-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          this.handleAuth();
+        });
+      },
+
+      handleAuth() {
+        const name = document.getElementById('student-name').value.trim();
+        const email = document.getElementById('student-email').value.trim();
+        const gradePhase = document.getElementById('grade-phase').value;
+
+        if (!name || !email || !gradePhase) return;
+
+        MotionEngine.showMountainLoader(1353);
+        
+        setTimeout(() => {
+          const user = AuthManager.loginStudent(name, email, gradePhase);
+          MotionEngine.hideMountainLoader();
+          this.showPackageSelection(user);
+        }, 1500);
+      },
+
+      showPackageSelection(user) {
+        document.getElementById('auth-section').classList.add('hidden');
+        document.getElementById('package-section').classList.remove('hidden');
+        document.getElementById('welcome-name').textContent = user.name;
+
+        this.renderPackages();
+      },
+
+      renderPackages() {
+        const container = document.getElementById('package-cards');
+        container.innerHTML = PACKAGES.map(pkg => `
+          <div class="package-card ${pkg.popular ? 'popular' : ''} bg-white rounded-xl p-6 shadow-lg border-2 ${pkg.popular ? 'border-terracotta' : 'border-beige'}">
+            ${pkg.popular ? '<div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-terracotta text-white px-3 py-1 rounded-full text-xs font-bold">🌟 Populer</div>' : ''}
+            
+            <div class="flex items-start justify-between mb-4">
+              <div>
+                <h4 class="text-xl font-bold text-navy mb-1">${pkg.name}</h4>
+                <p class="text-sm text-olive">${pkg.subtitle}</p>
+              </div>
+              <div class="text-right">
+                <div class="text-3xl font-bold text-terracotta">${pkg.priceLabel}</div>
+                <div class="text-xs text-olive">${pkg.duration}</div>
+              </div>
+            </div>
+
+            <ul class="space-y-2 mb-6">
+              ${pkg.features.map(f => `
+                <li class="flex items-center gap-2 text-sm text-navy">
+                  <span class="text-green-500">✓</span>
+                  <span>${f}</span>
+                </li>
+              `).join('')}
+            </ul>
+
+            <button onclick="LoginApp.selectPackage('${pkg.id}')"
+                    class="w-full ${pkg.id === 'free' ? 'bg-green-500 hover:bg-green-600' : 'bg-terracotta hover:bg-[#C86345]'} text-white font-bold py-3 px-6 rounded-xl transition-colors">
+              ${pkg.cta}
+            </button>
+          </div>
+        `).join('');
+      },
+
+      selectPackage(packageId) {
+        const pkg = PACKAGES.find(p => p.id === packageId);
+        if (!pkg) return;
+
+        if (pkg.id === 'free') {
+          this.activateFreeTier();
+        } else {
+          this.selectedPackage = pkg;
+          
+          if (pkg.id === 'school' || pkg.id === 'csr') {
+            // Redirect to contact/inquiry
+            alert('Paket institusi memerlukan konsultasi. Silakan hubungi kami di info@latimojongboard.com');
             return;
           }
-          const method = document.getElementById('gate-pg-method').value;
-          Auth.activatePackageForCurrentUser(pkg.id, method + ' + Parent Gate');
-          window.location.href = 'course.html';
-        });
-      }
-
-      document.getElementById('register-form').addEventListener('submit', function (e) {
-        e.preventDefault();
-        const err = document.getElementById('reg-error');
-        err.style.display = 'none';
-        const res = Auth.registerDemoUser({
-          name: document.getElementById('reg-name').value,
-          email: document.getElementById('reg-email').value,
-          gradePhase: document.getElementById('reg-phase').value,
-          schoolName: document.getElementById('reg-school').value
-        });
-        if (!res.ok) {
-          err.textContent = res.error;
-          err.style.display = 'block';
-          return;
+          
+          this.showParentGate();
         }
-        onAuthenticated(res.user);
-      });
+      },
 
-      document.getElementById('login-form').addEventListener('submit', function (e) {
-        e.preventDefault();
-        const err = document.getElementById('login-error');
-        err.style.display = 'none';
-        const res = Auth.loginByEmailOrId(document.getElementById('login-identifier').value);
-        if (!res.ok) {
-          err.textContent = res.error;
-          err.style.display = 'block';
-          return;
+      activateFreeTier() {
+        const user = AuthManager.getCurrentUser();
+        if (user) {
+          AuthManager.activatePackage('free');
+          MotionEngine.showMountainLoader(1353);
+          setTimeout(() => {
+            MotionEngine.hideMountainLoader();
+            window.location.href = 'course.html';
+          }, 1000);
         }
-        onAuthenticated(res.user);
-      });
+      },
 
-      document.getElementById('logout-btn').addEventListener('click', function () {
-        Auth.logout();
-        pkgGateView.style.display = 'none';
-        authGateView.style.display = 'grid';
-        document.getElementById('step-pill-2').classList.remove('is-active');
-        document.getElementById('step-pill-1').classList.add('is-active');
-      });
+      showParentGate() {
+        // Generate random multiplication
+        const a = Math.floor(Math.random() * 9) + 2;
+        const b = Math.floor(Math.random() * 9) + 2;
+        this.mathAnswer = a * b;
+        
+        document.getElementById('math-question').textContent = `${a} × ${b} = ?`;
+        document.getElementById('parent-answer').value = '';
+        document.getElementById('parent-gate-modal').classList.remove('hidden');
+      },
 
-      // Check existing session on load
-      const existing = Auth.getCurrentUser();
-      if (existing) {
-        if (existing.activePackageId && !preselectedPkgId) {
-          // Show package gate with direct "Lanjut ke Course Saya" button or let them upgrade/switch
-          showPackageSelectionGate(existing);
+      verifyParentGate() {
+        const answer = parseInt(document.getElementById('parent-answer').value);
+        
+        if (answer === this.mathAnswer) {
+          document.getElementById('parent-gate-modal').classList.add('hidden');
+          this.showCheckout();
         } else {
-          onAuthenticated(existing);
+          alert('Jawaban salah! Coba lagi.');
+          // Generate new question
+          this.showParentGate();
         }
+      },
+
+      showCheckout() {
+        const pkg = this.selectedPackage;
+        if (!pkg) return;
+
+        document.getElementById('checkout-title').textContent = `Checkout: ${pkg.name}`;
+        document.getElementById('checkout-desc').textContent = `Paket ${pkg.duration} untuk akses ke ${pkg.mountains.length} gunung`;
+        document.getElementById('checkout-package').textContent = pkg.name;
+        document.getElementById('checkout-price').textContent = pkg.priceLabel;
+        
+        document.getElementById('checkout-modal').classList.remove('hidden');
+      },
+
+      confirmPurchase() {
+        const pkg = this.selectedPackage;
+        if (!pkg) return;
+
+        MotionEngine.showMountainLoader(pkg.mountains[pkg.mountains.length - 1]?.elevation || 3478);
+        
+        setTimeout(() => {
+          AuthManager.activatePackage(pkg.id);
+          MotionEngine.hideMountainLoader();
+          document.getElementById('checkout-modal').classList.add('hidden');
+          window.location.href = 'course.html';
+        }, 2000);
       }
+    };
+
+    // Initialize on load
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => LoginApp.init());
+    } else {
+      LoginApp.init();
+    }
+
+    // Show loader on page load
+    window.addEventListener('load', () => {
+      MotionEngine.showMountainLoader(1353);
+      setTimeout(() => MotionEngine.hideMountainLoader(), 2000);
     });
   </script>
 </body>

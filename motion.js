@@ -1,417 +1,349 @@
-/**
- * Latimojong Academy — Scroll-Responsive 3D Motion Engine
- * Renders a subtle floating South Sulawesi stylized mountain peak + compass ring + leaf motif.
- * Uses WebGPU adapter check (and native WebGPU render when supported) with Three.js WebGL fallback.
- * Strictly no dice or board game pawns. Respects prefers-reduced-motion.
- */
-(function (global) {
-  'use strict';
+// Latimojong Board: Mountain Animations & Three.js Scene
+// ponytail: Three.js via CDN only, WebGPU with WebGL fallback, respects prefers-reduced-motion
 
-  async function initLatimojongMotion(canvasId) {
-    const canvas = document.getElementById(canvasId || 'bg-motion-canvas');
-    if (!canvas) return;
+const MotionEngine = {
+  prefersReducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  threeScene: null,
+  renderer: null,
+  camera: null,
+  mountains: [],
+  particles: [],
 
-    const prefersReduced =
-      global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    let scrollProgress = 0;
-    function updateScrollProgress() {
-      const docHeight = Math.max(
-        document.documentElement.scrollHeight - global.innerHeight,
-        1
-      );
-      scrollProgress = Math.min(Math.max(global.scrollY / docHeight, 0), 1);
-    }
-    updateScrollProgress();
-    global.addEventListener('scroll', updateScrollProgress, { passive: true });
-
-    // Check WebGPU availability first
-    let webGpuDevice = null;
-    let webGpuCtx = null;
-    let webGpuFormat = null;
-
-    if ('gpu' in navigator && !prefersReduced) {
-      try {
-        const adapter = await navigator.gpu.requestAdapter();
-        if (adapter) {
-          webGpuDevice = await adapter.requestDevice();
-          webGpuCtx = canvas.getContext('webgpu');
-          if (webGpuCtx && navigator.gpu.getPreferredCanvasFormat) {
-            webGpuFormat = navigator.gpu.getPreferredCanvasFormat();
-            webGpuCtx.configure({
-              device: webGpuDevice,
-              format: webGpuFormat,
-              alphaMode: 'premultiplied'
-            });
-          } else {
-            webGpuDevice = null;
-          }
-        }
-      } catch (e) {
-        webGpuDevice = null;
-        webGpuCtx = null;
-      }
-    }
-
-    // If Three.js WebGL is available (primary rich 3D stylized mountain + compass + leaf scene)
-    // Note: WebGPU context cannot coexist on the same canvas with WebGL, so if WebGPU succeeded
-    // we render a lightweight WebGPU 3D stylized mountain & compass shader pass; otherwise we use Three.js WebGL.
-    if (webGpuDevice && webGpuCtx) {
-      try {
-        runWebGPUMountainScene(canvas, webGpuDevice, webGpuCtx, webGpuFormat, function () {
-          return scrollProgress;
-        });
-        canvas.dataset.engine = 'webgpu';
-        return;
-      } catch (e) {
-        // Fall through cleanly to Three.js WebGL
-      }
-    }
-
-    if (typeof global.THREE !== 'undefined') {
-      try {
-        runThreeWebGLScene(canvas, prefersReduced, function () {
-          return scrollProgress;
-        });
-        canvas.dataset.engine = 'three-webgl';
-        return;
-      } catch (e) {
-        // Fall through to 2D canvas fallback
-      }
-    }
-
-    // 2D Canvas lightweight fallback (e.g., offline without CDN or software-only)
-    runCanvas2DFallback(canvas, prefersReduced, function () {
-      return scrollProgress;
-    });
-    canvas.dataset.engine = 'canvas-2d';
-  }
-
-  function runThreeWebGLScene(canvas, prefersReduced, getScroll) {
-    const THREE = global.THREE;
-    const renderer = new THREE.WebGLRenderer({
-      canvas: canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'low-power'
-    });
-    renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.75));
-    renderer.setSize(global.innerWidth, global.innerHeight, false);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(
-      42,
-      global.innerWidth / Math.max(global.innerHeight, 1),
-      0.1,
-      100
-    );
-    camera.position.set(0, 1.4, 9.2);
-
-    // Warm sunlit lighting matching #F6F1EB / #8B865C / #D87355
-    const ambient = new THREE.AmbientLight(0xfff6ec, 0.85);
-    scene.add(ambient);
-    const dirLight = new THREE.DirectionalLight(0xffdfb8, 0.9);
-    dirLight.position.set(5, 8, 6);
-    scene.add(dirLight);
-
-    const group = new THREE.Group();
-    group.position.set(2.4, -0.3, 0);
-    scene.add(group);
-
-    // Stylized 3-Peak South Sulawesi Mountain Range (Bulusaraung, Lompobattang, Latimojong)
-    const oliveMat = new THREE.MeshStandardMaterial({
-      color: 0x8b865c,
-      roughness: 0.78,
-      metalness: 0.05,
-      flatShading: true,
-      transparent: true,
-      opacity: 0.24
-    });
-    const terraMat = new THREE.MeshStandardMaterial({
-      color: 0xd87355,
-      roughness: 0.65,
-      metalness: 0.08,
-      flatShading: true,
-      transparent: true,
-      opacity: 0.22
-    });
-    const beigeMat = new THREE.MeshStandardMaterial({
-      color: 0xd3bba3,
-      roughness: 0.8,
-      flatShading: true,
-      transparent: true,
-      opacity: 0.28
-    });
-
-    const mainPeak = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.8, 6), oliveMat);
-    mainPeak.position.set(0, 0.2, 0);
-    group.add(mainPeak);
-
-    const leftPeak = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.9, 5), terraMat);
-    leftPeak.position.set(-1.35, -0.25, -0.4);
-    group.add(leftPeak);
-
-    const rightPeak = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.1, 5), beigeMat);
-    rightPeak.position.set(1.3, -0.15, -0.5);
-    group.add(rightPeak);
-
-    // Stylized Compass Ring orbiting the peaks
-    const compassGeo = new THREE.TorusGeometry(2.35, 0.045, 12, 64);
-    const compassMat = new THREE.MeshStandardMaterial({
-      color: 0x0f1b36,
-      roughness: 0.5,
-      transparent: true,
-      opacity: 0.16
-    });
-    const compassRing = new THREE.Mesh(compassGeo, compassMat);
-    compassRing.rotation.x = Math.PI * 0.42;
-    group.add(compassRing);
-
-    // Compass Cardinal Needle Diamond (no dice!)
-    const needleGeo = new THREE.OctahedronGeometry(0.18, 0);
-    needleGeo.scale(0.6, 1.8, 0.4);
-    const needleMesh = new THREE.Mesh(needleGeo, terraMat);
-    needleMesh.position.set(2.35, 0.15, 0);
-    compassRing.add(needleMesh);
-
-    // Floating Botanical Leaf Motifs
-    const leafGroup = new THREE.Group();
-    const leafGeo = new THREE.SphereGeometry(0.32, 6, 4);
-    leafGeo.scale(0.55, 1.35, 0.18);
-    for (let i = 0; i < 4; i++) {
-      const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? oliveMat : terraMat);
-      const angle = (i / 4) * Math.PI * 2;
-      leaf.position.set(Math.cos(angle) * 2.7, Math.sin(angle) * 1.1 + 0.5, Math.sin(angle) * 0.6);
-      leaf.rotation.z = angle + 0.6;
-      leafGroup.add(leaf);
-    }
-    group.add(leafGroup);
-
-    function handleResize() {
-      const w = global.innerWidth;
-      const h = Math.max(global.innerHeight, 1);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
-    }
-    global.addEventListener('resize', handleResize);
-
-    if (prefersReduced) {
-      renderer.render(scene, camera);
+  // Mountain Peak Preloader (SVG/CSS animation)
+  showMountainLoader(targetElevation = 3478) {
+    if (this.prefersReducedMotion) {
+      // Skip animation, show static version briefly
+      const loader = document.createElement('div');
+      loader.id = 'mountain-loader';
+      loader.className = 'fixed inset-0 bg-[#F6F1EB] z-50 flex items-center justify-center';
+      loader.innerHTML = `
+        <div class="text-center">
+          <svg width="200" height="150" viewBox="0 0 200 150" class="mx-auto mb-4">
+            <path d="M0,120 L50,80 L100,40 L150,70 L200,120 Z" fill="#8B865C" opacity="0.9"/>
+            <path d="M20,120 L70,90 L120,60 L170,100 L200,120 Z" fill="#D3BBA3" opacity="0.7"/>
+          </svg>
+          <p class="text-[#0F1B36] text-lg font-semibold">Memuat ekspedisi...</p>
+        </div>
+      `;
+      document.body.appendChild(loader);
       return;
     }
 
-    let rafId = null;
-    const clock = new THREE.Clock();
-    function animate() {
-      rafId = global.requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
-      const s = getScroll();
-
-      // Smooth scroll-responsive drift from hero to footer
-      group.position.x = 2.5 - s * 4.8;
-      group.position.y = -0.25 + Math.sin(t * 0.6) * 0.14 - s * 0.5;
-      group.rotation.y = t * 0.12 + s * Math.PI * 1.1;
-      compassRing.rotation.z = t * 0.15 + s * 2.2;
-      leafGroup.rotation.y = -t * 0.18 + s * 1.4;
-
-      renderer.render(scene, camera);
-    }
-    animate();
-
-    global.addEventListener('beforeunload', function () {
-      if (rafId) global.cancelAnimationFrame(rafId);
-      renderer.dispose();
-    });
-  }
-
-  function runWebGPUMountainScene(canvas, device, ctx, format, getScroll) {
-    // Lightweight WebGPU stylized wireframe mountain peak + compass triangle shader
-    const shaderCode = `
-      struct Uniforms {
-        time: f32,
-        scroll: f32,
-        aspect: f32,
-        pad: f32,
-      };
-      @group(0) @binding(0) var<uniform> u: Uniforms;
-
-      struct VSOut {
-        @builtin(position) pos: vec4<f32>,
-        @location(0) color: vec4<f32>,
-      };
-
-      @vertex
-      fn vs_main(@location(0) position: vec3<f32>, @location(1) col: vec4<f32>) -> VSOut {
-        var out: VSOut;
-        let angle = u.time * 0.25 + u.scroll * 3.14;
-        let c = cos(angle);
-        let s = sin(angle);
-        let rx = position.x * c - position.z * s;
-        let rz = position.x * s + position.z * c;
-        let driftX = 0.55 - u.scroll * 1.1;
-        let driftY = sin(u.time * 0.7) * 0.04 - 0.15;
-        let px = (rx * 0.42) / max(u.aspect * 0.65, 0.7) + driftX;
-        let py = (position.y * 0.42) + driftY;
-        out.pos = vec4<f32>(px, py, 0.5 + rz * 0.1, 1.0);
-        out.color = col;
-        return out;
-      }
-
-      @fragment
-      fn fs_main(@location(0) color: vec4<f32>) -> @location(0) vec4<f32> {
-        return color;
-      }
+    const loader = document.createElement('div');
+    loader.id = 'mountain-loader';
+    loader.className = 'fixed inset-0 bg-[#F6F1EB] z-50 flex items-center justify-center overflow-hidden';
+    
+    loader.innerHTML = `
+      <div class="relative w-full max-w-2xl px-8">
+        <!-- Mountain SVG Animation -->
+        <svg width="100%" height="300" viewBox="0 0 800 300" class="mountain-svg">
+          <!-- Background peaks (karst hills) -->
+          <path d="M0,250 L100,200 L200,220 L300,250 Z" fill="#D3BBA3" opacity="0.4" class="peak-layer peak-1">
+            <animate attributeName="opacity" from="0" to="0.4" dur="0.6s" fill="freeze"/>
+          </path>
+          
+          <!-- Mid peaks -->
+          <path d="M50,250 L150,180 L250,160 L350,190 L450,250 Z" fill="#8B865C" opacity="0.6" class="peak-layer peak-2">
+            <animate attributeName="opacity" from="0" to="0.6" dur="0.8s" fill="freeze" begin="0.2s"/>
+          </path>
+          
+          <!-- Main peak (Latimojong) -->
+          <path d="M200,250 L300,80 L400,100 L500,250 Z" fill="#8B865C" opacity="0.9" class="peak-layer peak-3">
+            <animate attributeName="opacity" from="0" to="0.9" dur="1s" fill="freeze" begin="0.4s"/>
+          </path>
+          
+          <!-- Trail path drawing -->
+          <path d="M100,240 Q200,200 300,100" stroke="#D87355" stroke-width="3" fill="none" stroke-dasharray="300" stroke-dashoffset="300" class="trail-path">
+            <animate attributeName="stroke-dashoffset" from="300" to="0" dur="1.5s" fill="freeze" begin="0.6s"/>
+          </path>
+          
+          <!-- Mist clouds -->
+          <ellipse cx="150" cy="180" rx="80" ry="20" fill="#fff" opacity="0.3" class="mist-cloud">
+            <animate attributeName="cx" from="150" to="170" dur="3s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" from="0.3" to="0.5" dur="2s" repeatCount="indefinite" direction="alternate"/>
+          </ellipse>
+          <ellipse cx="400" cy="150" rx="100" ry="25" fill="#fff" opacity="0.4" class="mist-cloud">
+            <animate attributeName="cx" from="400" to="380" dur="4s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" from="0.4" to="0.6" dur="3s" repeatCount="indefinite" direction="alternate"/>
+          </ellipse>
+          
+          <!-- Sun rising -->
+          <circle cx="650" cy="260" r="40" fill="#D87355" opacity="0" class="sun">
+            <animate attributeName="cy" from="260" to="100" dur="1.5s" fill="freeze" begin="0.8s"/>
+            <animate attributeName="opacity" from="0" to="0.8" dur="1s" fill="freeze" begin="0.8s"/>
+          </circle>
+        </svg>
+        
+        <!-- Elevation counter -->
+        <div class="text-center mt-6">
+          <div class="text-5xl font-bold text-[#0F1B36] mb-2">
+            <span id="elevation-counter">0</span> <span class="text-2xl">mdpl</span>
+          </div>
+          <div class="text-[#8B865C] text-lg font-medium">Memuat ekspedisi ke puncak...</div>
+        </div>
+      </div>
     `;
+    
+    document.body.appendChild(loader);
+    
+    // Animate elevation counter
+    this.animateElevation(0, targetElevation, 1500);
+  },
 
-    // Stylized 3 mountain triangles + compass diamond vertices (x,y,z, r,g,b,a)
-    const verts = new Float32Array([
-      // Main peak (Olive #8B865C)
-      0.0, 0.9, 0.0,   0.545, 0.525, 0.361, 0.22,
-      -0.65, -0.35, 0.2, 0.545, 0.525, 0.361, 0.18,
-      0.65, -0.35, -0.2, 0.545, 0.525, 0.361, 0.18,
-      // Side peak (Terracotta #D87355)
-      -0.55, 0.52, -0.25, 0.847, 0.451, 0.333, 0.20,
-      -1.05, -0.35, 0.0, 0.847, 0.451, 0.333, 0.14,
-      -0.15, -0.35, 0.2, 0.847, 0.451, 0.333, 0.14,
-      // Compass leaf accent (Beige #D3BBA3)
-      0.55, 0.6, 0.2,   0.827, 0.733, 0.639, 0.24,
-      0.18, -0.35, -0.1, 0.827, 0.733, 0.639, 0.16,
-      0.95, -0.35, 0.15, 0.827, 0.733, 0.639, 0.16
-    ]);
-
-    const vertexBuffer = device.createBuffer({
-      size: verts.byteLength,
-      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
-    });
-    device.queue.writeBuffer(vertexBuffer, 0, verts);
-
-    const uniformBuffer = device.createBuffer({
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-    });
-
-    const module = device.createShaderModule({ code: shaderCode });
-    const pipeline = device.createRenderPipeline({
-      layout: 'auto',
-      vertex: {
-        module: module,
-        entryPoint: 'vs_main',
-        buffers: [{
-          arrayStride: 28,
-          attributes: [
-            { shaderLocation: 0, offset: 0, format: 'float32x3' },
-            { shaderLocation: 1, offset: 12, format: 'float32x4' }
-          ]
-        }]
-      },
-      fragment: {
-        module: module,
-        entryPoint: 'fs_main',
-        targets: [{
-          format: format,
-          blend: {
-            color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-            alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }
-          }
-        }]
-      },
-      primitive: { topology: 'triangle-list' }
-    });
-
-    const bindGroup = device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: uniformBuffer } }]
-    });
-
-    function resize() {
-      canvas.width = global.innerWidth;
-      canvas.height = global.innerHeight;
-    }
-    resize();
-    global.addEventListener('resize', resize);
-
-    const start = performance.now();
-    function frame(now) {
-      const t = (now - start) / 1000;
-      const uData = new Float32Array([
-        t,
-        getScroll(),
-        global.innerWidth / Math.max(global.innerHeight, 1),
-        0
-      ]);
-      device.queue.writeBuffer(uniformBuffer, 0, uData);
-
-      const encoder = device.createCommandEncoder();
-      const view = ctx.getCurrentTexture().createView();
-      const pass = encoder.beginRenderPass({
-        colorAttachments: [{
-          view: view,
-          clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          loadOp: 'clear',
-          storeOp: 'store'
-        }]
-      });
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.setVertexBuffer(0, vertexBuffer);
-      pass.draw(9);
-      pass.end();
-      device.queue.submit([encoder.finish()]);
-      global.requestAnimationFrame(frame);
-    }
-    global.requestAnimationFrame(frame);
-  }
-
-  function runCanvas2DFallback(canvas, prefersReduced, getScroll) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    function resize() {
-      canvas.width = global.innerWidth;
-      canvas.height = global.innerHeight;
-    }
-    resize();
-    global.addEventListener('resize', resize);
-
-    let tick = 0;
-    function draw() {
-      const w = canvas.width;
-      const h = canvas.height;
-      const s = getScroll();
-      ctx.clearRect(0, 0, w, h);
-
-      const cx = w * (0.76 - s * 0.45);
-      const cy = h * 0.55 + Math.sin(tick * 0.02) * 8;
-
-      ctx.save();
-      ctx.globalAlpha = 0.16;
-      // Mountain peak silhouette
-      ctx.fillStyle = '#8B865C';
-      ctx.beginPath();
-      ctx.moveTo(cx - 140, cy + 90);
-      ctx.lineTo(cx - 15, cy - 110);
-      ctx.lineTo(cx + 125, cy + 90);
-      ctx.closePath();
-      ctx.fill();
-
-      // Compass arc
-      ctx.strokeStyle = '#D87355';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy + 10, 115, s * 2, s * 2 + Math.PI * 1.35);
-      ctx.stroke();
-      ctx.restore();
-
-      if (!prefersReduced) {
-        tick++;
-        global.requestAnimationFrame(draw);
+  hideMountainLoader() {
+    const loader = document.getElementById('mountain-loader');
+    if (loader) {
+      if (this.prefersReducedMotion) {
+        loader.remove();
+      } else {
+        loader.style.opacity = '0';
+        loader.style.transition = 'opacity 0.5s ease-out';
+        setTimeout(() => loader.remove(), 500);
       }
     }
-    draw();
-  }
+  },
 
-  global.LatimojongMotion = {
-    init: initLatimojongMotion
-  };
-})(window);
+  animateElevation(start, end, duration) {
+    const counter = document.getElementById('elevation-counter');
+    if (!counter) return;
+
+    const startTime = performance.now();
+    const animate = (currentTime) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const easeOut = 1 - Math.pow(1 - progress, 3); // cubic ease-out
+      const current = Math.floor(start + (end - start) * easeOut);
+      
+      counter.textContent = current.toLocaleString('id-ID');
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      }
+    };
+    
+    requestAnimationFrame(animate);
+  },
+
+  // Mountain shimmer skeleton loader
+  createShimmerSkeleton(type = 'card') {
+    if (this.prefersReducedMotion) {
+      return `<div class="bg-[#D3BBA3] rounded-xl h-48 opacity-30"></div>`;
+    }
+
+    return `
+      <div class="relative bg-gradient-to-r from-[#D3BBA3] to-[#F6F1EB] rounded-xl h-48 overflow-hidden">
+        <div class="absolute inset-0 shimmer-gradient"></div>
+      </div>
+    `;
+  },
+
+  // Three.js 3D Mountain Scene
+  async initThreeScene(container) {
+    if (this.prefersReducedMotion || !container) return;
+
+    try {
+      // Check if Three.js loaded
+      if (typeof THREE === 'undefined') {
+        console.warn('Three.js not loaded, skipping 3D scene');
+        return;
+      }
+
+      // Setup scene
+      this.threeScene = new THREE.Scene();
+      this.threeScene.background = new THREE.Color(0xF6F1EB);
+      this.threeScene.fog = new THREE.Fog(0xF6F1EB, 10, 50);
+
+      // Camera
+      this.camera = new THREE.PerspectiveCamera(
+        60,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        100
+      );
+      this.camera.position.set(0, 5, 15);
+      this.camera.lookAt(0, 2, 0);
+
+      // Try WebGPU, fallback to WebGL
+      let renderer;
+      try {
+        if (navigator.gpu) {
+          const { default: WebGPURenderer } = await import('three/addons/renderers/webgpu/WebGPURenderer.js');
+          renderer = new WebGPURenderer({ antialias: true });
+          console.log('Using WebGPU renderer');
+        } else {
+          throw new Error('WebGPU not supported');
+        }
+      } catch (e) {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        console.log('Using WebGL renderer (fallback)');
+      }
+
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+      this.renderer = renderer;
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+      this.threeScene.add(ambientLight);
+
+      const directionalLight = new THREE.DirectionalLight(0xD87355, 0.8);
+      directionalLight.position.set(5, 10, 5);
+      this.threeScene.add(directionalLight);
+
+      // Create stylized mountains
+      this.createMountainGeometry();
+
+      // Create particle system (compass/leaves)
+      this.createParticleSystem();
+
+      // Animation loop
+      this.animateThreeScene();
+
+      // Handle resize
+      window.addEventListener('resize', () => this.handleResize(container));
+
+      // Scroll-linked rotation
+      window.addEventListener('scroll', () => this.handleScroll(), { passive: true });
+
+    } catch (error) {
+      console.error('Three.js scene initialization failed:', error);
+    }
+  },
+
+  createMountainGeometry() {
+    const mountainGroup = new THREE.Group();
+
+    // 5 stylized mountain peaks
+    const peaks = [
+      { height: 2, width: 3, x: -6, z: 0, color: 0x8B865C },
+      { height: 3.5, width: 2.5, x: -3, z: -2, color: 0x8B865C },
+      { height: 5, width: 3, x: 0, z: 0, color: 0x7A7548 }, // Latimojong (tallest)
+      { height: 3, width: 2, x: 3, z: -1, color: 0x8B865C },
+      { height: 2.5, width: 2.5, x: 6, z: 1, color: 0x9A956D }
+    ];
+
+    peaks.forEach(peak => {
+      const geometry = new THREE.ConeGeometry(peak.width, peak.height, 4);
+      const material = new THREE.MeshLambertMaterial({ 
+        color: peak.color,
+        flatShading: true
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(peak.x, peak.height / 2, peak.z);
+      mesh.rotation.y = Math.PI / 4;
+      mountainGroup.add(mesh);
+    });
+
+    this.threeScene.add(mountainGroup);
+    this.mountains.push(mountainGroup);
+  },
+
+  createParticleSystem() {
+    const particleCount = 50;
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(particleCount * 3);
+    const velocities = [];
+
+    for (let i = 0; i < particleCount; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 20;
+      positions[i * 3 + 1] = Math.random() * 10;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 20;
+      
+      velocities.push({
+        x: (Math.random() - 0.5) * 0.02,
+        y: (Math.random() - 0.5) * 0.01,
+        z: (Math.random() - 0.5) * 0.02
+      });
+    }
+
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    const material = new THREE.PointsMaterial({
+      color: 0xD87355,
+      size: 0.15,
+      transparent: true,
+      opacity: 0.6
+    });
+
+    const particles = new THREE.Points(geometry, material);
+    this.threeScene.add(particles);
+    this.particles = { mesh: particles, velocities };
+  },
+
+  animateThreeScene() {
+    if (!this.renderer || !this.threeScene || !this.camera) return;
+
+    const animate = () => {
+      requestAnimationFrame(animate);
+
+      // Rotate mountains slowly
+      this.mountains.forEach(mountain => {
+        mountain.rotation.y += 0.001;
+      });
+
+      // Animate particles
+      if (this.particles.mesh) {
+        const positions = this.particles.mesh.geometry.attributes.position.array;
+        for (let i = 0; i < this.particles.velocities.length; i++) {
+          positions[i * 3] += this.particles.velocities[i].x;
+          positions[i * 3 + 1] += this.particles.velocities[i].y;
+          positions[i * 3 + 2] += this.particles.velocities[i].z;
+
+          // Respawn if out of bounds
+          if (Math.abs(positions[i * 3]) > 10) positions[i * 3] *= -0.9;
+          if (positions[i * 3 + 1] > 10 || positions[i * 3 + 1] < 0) positions[i * 3 + 1] = Math.random() * 10;
+          if (Math.abs(positions[i * 3 + 2]) > 10) positions[i * 3 + 2] *= -0.9;
+        }
+        this.particles.mesh.geometry.attributes.position.needsUpdate = true;
+      }
+
+      this.renderer.render(this.threeScene, this.camera);
+    };
+
+    animate();
+  },
+
+  handleResize(container) {
+    if (!this.camera || !this.renderer || !container) return;
+
+    this.camera.aspect = container.clientWidth / container.clientHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+  },
+
+  handleScroll() {
+    if (!this.camera || this.prefersReducedMotion) return;
+
+    const scrollPercent = window.scrollY / (document.documentElement.scrollHeight - window.innerHeight);
+    this.camera.position.x = Math.sin(scrollPercent * Math.PI * 2) * 2;
+    this.camera.lookAt(0, 2, 0);
+  },
+
+  // Utility: Swaying tree animation
+  addSwayingTree(element) {
+    if (this.prefersReducedMotion || !element) return;
+
+    element.style.transformOrigin = 'bottom center';
+    element.style.animation = 'sway 3s ease-in-out infinite';
+  },
+
+  // Utility: Floating mist layer
+  addFloatingMist(container) {
+    if (this.prefersReducedMotion || !container) return;
+
+    const mist = document.createElement('div');
+    mist.className = 'absolute inset-0 pointer-events-none overflow-hidden opacity-30';
+    mist.innerHTML = `
+      <div class="mist-layer mist-1"></div>
+      <div class="mist-layer mist-2"></div>
+    `;
+    container.appendChild(mist);
+  }
+};
+
+// CSS animations injected via style.css
+// Export for modules
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = MotionEngine;
+}

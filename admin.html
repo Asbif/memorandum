@@ -3,246 +3,188 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Portal Admin Demo — Latimojong Academy</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="description" content="Admin Dashboard Latimojong Board - Kelola paket, cerita satwa, monitor siswa">
+  <title>Admin Dashboard - Latimojong Board</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <canvas id="bg-motion-canvas" aria-hidden="true"></canvas>
-
-  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
-  <div class="page-shell">
-    <header class="site-header">
-      <div class="container header-inner">
-        <a href="index.html" class="brand-logo">
-          <span class="brand-mark">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M3 19L9.5 7L14 14L17 9.5L21 19H3Z" fill="#545033"/>
-              <circle cx="17.5" cy="5.5" r="2.2" fill="#D87355"/>
-            </svg>
-          </span>
-          <span>Latimojong Admin</span>
-        </a>
-        <nav class="nav-links" aria-label="Navigasi Admin">
-          <a href="index.html">Beranda</a>
-          <a href="login.html">Portal Siswa</a>
-          <a href="course.html">Dasbor Course</a>
-        </nav>
-        <div class="header-actions">
-          <a href="index.html" class="btn btn-secondary btn-sm">Lihat Situs Publik</a>
-        </div>
-      </div>
-    </header>
-
-    <main id="main-content" class="section">
-      <div class="container">
-        <div class="alert alert-warning" role="note">
-          <strong>Peringatan Keamanan Demonstrasi:</strong> Login dan CRUD Admin ini berjalan murni di sisi klien menggunakan <code>localStorage</code> hanya untuk tujuan demonstrasi — <strong>bukan autentikasi aman untuk produksi</strong>.
-        </div>
-
-        <!-- Admin Login View -->
-        <section id="admin-login-view" class="bento-card" style="max-width:520px;margin:1.5rem auto;">
-          <span class="pill pill-navy">Admin Portal • Demonstration Only</span>
-          <h1 style="font-size:1.7rem;margin:0.7rem 0 0.35rem;">Masuk Dasbor Pengelola</h1>
-          <p style="color:var(--navy-muted);font-size:0.92rem;margin-bottom:1rem;">
-            Kredensial demo: <code>admin@latimojong.id</code> / <code>demo1234</code>
-          </p>
-          <form id="admin-login-form">
-            <div class="form-group">
-              <label class="form-label" for="admin-email">Email Admin Demo</label>
-              <input id="admin-email" type="email" class="form-control" placeholder="admin@latimojong.id" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="admin-password">Kata Sandi Demo</label>
-              <input id="admin-password" type="password" class="form-control" placeholder="demo1234" required>
-            </div>
-            <div id="admin-login-error" class="alert alert-error" style="display:none;"></div>
-            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-              <button type="submit" class="btn btn-primary" style="flex:1;">Masuk Admin Demo</button>
-              <button type="button" id="admin-quick-fill" class="btn btn-secondary">Isi Otomatis Demo</button>
-            </div>
-          </form>
-        </section>
-
-        <!-- Admin Workspace -->
-        <section id="admin-dashboard-view" style="display:none;">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.5rem;">
-            <div>
-              <h1 style="margin-bottom:0.2rem;">Dasbor CRUD &amp; Log Simulasi EdTech</h1>
-              <p style="margin:0;color:var(--navy-muted);">Perubahan paket dan cerita satwa tersinkronisasi ke halaman publik melalui <code>localStorage</code>.</p>
-            </div>
-            <button type="button" id="admin-logout-btn" class="btn btn-secondary btn-sm">Keluar Admin</button>
-          </div>
-
-          <div id="admin-stats-grid" class="bento-4" style="margin-bottom:2rem;"></div>
-
-          <!-- Package CRUD -->
-          <div class="bento-card" style="margin-bottom:2rem;">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;">
-              <h2 style="margin:0;font-size:1.35rem;">1. CRUD Paket Belajar &amp; Lisensi Sekolah</h2>
-              <button type="button" id="pkg-reset-default-btn" class="btn btn-secondary btn-sm">Reset Paket Default</button>
-            </div>
-            <div class="bento-2" style="align-items:start;">
-              <form id="admin-pkg-form">
-                <h3 id="pkg-form-title" style="font-size:1.1rem;margin-bottom:0.75rem;">Tambah Paket Baru</h3>
-                <input type="hidden" id="pkg-edit-id">
-                <div class="form-group">
-                  <label class="form-label" for="pkg-name">Nama Paket</label>
-                  <input id="pkg-name" type="text" class="form-control" required>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
-                  <div class="form-group">
-                    <label class="form-label" for="pkg-badge">Label Badge</label>
-                    <input id="pkg-badge" type="text" class="form-control" placeholder="B2P • PROMO">
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="pkg-tier">Tipe Akses</label>
-                    <select id="pkg-tier" class="form-control">
-                      <option value="free">free (Gunung 1)</option>
-                      <option value="paid">paid (5 Gunung)</option>
-                      <option value="school">school (BOS + Proyektor)</option>
-                    </select>
-                  </div>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.65rem;">
-                  <div class="form-group">
-                    <label class="form-label" for="pkg-price-label">Teks Harga</label>
-                    <input id="pkg-price-label" type="text" class="form-control" placeholder="Rp99.000" required>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="pkg-price-val">Angka</label>
-                    <input id="pkg-price-val" type="number" class="form-control" placeholder="99000">
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="pkg-cycle">Siklus</label>
-                    <input id="pkg-cycle" type="text" class="form-control" placeholder="/ semester">
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="pkg-desc">Deskripsi Singkat</label>
-                  <textarea id="pkg-desc" rows="2" class="form-control" required></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary btn-sm">Simpan Paket</button>
-              </form>
-
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Paket</th>
-                      <th>Harga</th>
-                      <th>Tipe</th>
-                      <th>Gunung</th>
-                      <th>Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="admin-pkg-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- Microblog / Story CRUD -->
-          <div class="bento-card" style="margin-bottom:2rem;">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;">
-              <h2 style="margin:0;font-size:1.35rem;">2. CRUD Microblog Cerita Satwa &amp; Gunung</h2>
-              <button type="button" id="story-reset-default-btn" class="btn btn-secondary btn-sm">Reset Cerita Default</button>
-            </div>
-            <div class="bento-2" style="align-items:start;">
-              <form id="admin-story-form">
-                <h3 id="story-form-title" style="font-size:1.1rem;margin-bottom:0.75rem;">Tambah Cerita Satwa / Gunung Baru</h3>
-                <input type="hidden" id="story-edit-id">
-                <div class="form-group">
-                  <label class="form-label" for="story-title">Judul Cerita</label>
-                  <input id="story-title" type="text" class="form-control" required>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="story-cat">Kategori</label>
-                  <input id="story-cat" type="text" class="form-control" placeholder="Satwa Endemik">
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="story-excerpt">Ringkasan (Maks 2 baris)</label>
-                  <input id="story-excerpt" type="text" class="form-control" required>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="story-body">Isi Artikel</label>
-                  <textarea id="story-body" rows="3" class="form-control" required></textarea>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="story-takeaway">Pesan "Aku Tahu!"</label>
-                  <input id="story-takeaway" type="text" class="form-control" placeholder="Aku Tahu! ...">
-                </div>
-                <button type="submit" class="btn btn-olive btn-sm">Simpan Cerita</button>
-              </form>
-
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Judul</th>
-                      <th>Kategori</th>
-                      <th>Durasi</th>
-                      <th>Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="admin-story-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- Student Enrollments & Purchase Logs -->
-          <div class="bento-card" style="margin-bottom:2rem;">
-            <h2 style="font-size:1.35rem;margin-bottom:0.85rem;">3. Log Pendaftaran Siswa &amp; Progres IPAS / P5 (Demo)</h2>
-            <div class="data-table-wrap" style="margin-bottom:1.5rem;">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Siswa</th>
-                    <th>Fase &amp; Sekolah</th>
-                    <th>Paket Aktif</th>
-                    <th>Progres IPAS/P5</th>
-                    <th>Voucher O2O</th>
-                  </tr>
-                </thead>
-                <tbody id="admin-students-tbody"></tbody>
-              </table>
-            </div>
-
-            <h3 style="font-size:1.15rem;margin-bottom:0.65rem;">Riwayat Aktivasi &amp; Pembelian Paket Simulasi</h3>
-            <div class="data-table-wrap" style="margin-bottom:1.5rem;">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Waktu</th>
-                    <th>Pengguna</th>
-                    <th>Paket</th>
-                    <th>Nominal</th>
-                    <th>Metode</th>
-                  </tr>
-                </thead>
-                <tbody id="admin-logs-tbody"></tbody>
-              </table>
-            </div>
-
-            <h3 style="font-size:1.15rem;margin-bottom:0.45rem;">Pengajuan Kemitraan B2G / CSR Rute Gunung</h3>
-            <div id="admin-sponsors-list"></div>
-          </div>
-        </section>
-      </div>
-    </main>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" defer></script>
-  <script src="js/data.js" defer></script>
-  <script src="js/auth.js" defer></script>
-  <script src="js/motion.js" defer></script>
-  <script src="js/admin.js" defer></script>
+  
   <script>
-    window.addEventListener('DOMContentLoaded', function () {
-      if (window.LatimojongAdmin) window.LatimojongAdmin.init();
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#F6F1EB',
+            beige: '#D3BBA3',
+            olive: '#8B865C',
+            terracotta: '#D87355',
+            navy: '#0F1B36'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-cream min-h-screen flex flex-col">
+  
+  <!-- Navigation -->
+  <nav class="bg-gradient-to-r from-navy to-[#1a2947] text-white shadow-lg">
+    <div class="container mx-auto px-4 py-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="text-3xl">⚙️</span>
+          <div>
+            <h1 class="text-2xl font-bold">Admin Dashboard</h1>
+            <p class="text-xs opacity-70">Latimojong Board — Demo Only</p>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+          <button onclick="AdminApp.logout()" 
+                  class="bg-terracotta hover:bg-[#C86345] text-white font-semibold py-2 px-4 rounded-xl transition-colors">
+            Keluar Admin
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1 py-8 px-4">
+    <div class="container mx-auto max-w-7xl">
+      
+      <!-- Login Form (shown if not authenticated) -->
+      <div id="admin-login" class="hidden max-w-md mx-auto bg-white rounded-2xl shadow-xl p-8">
+        <div class="text-center mb-8">
+          <h2 class="text-3xl font-bold text-navy mb-2">Admin Login</h2>
+          <p class="text-olive">Demo credentials: admin / latimojong2026</p>
+        </div>
+        
+        <form id="admin-login-form" class="space-y-6">
+          <div>
+            <label class="block text-sm font-medium text-navy mb-2">Username</label>
+            <input type="text" name="username" id="admin-username" required
+                   class="w-full px-4 py-3 rounded-xl border-2 border-beige focus:border-terracotta focus:outline-none"
+                   placeholder="admin">
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-navy mb-2">Password</label>
+            <input type="password" name="password" id="admin-password" required
+                   class="w-full px-4 py-3 rounded-xl border-2 border-beige focus:border-terracotta focus:outline-none"
+                   placeholder="latimojong2026">
+          </div>
+          
+          <button type="submit" 
+                  class="w-full bg-terracotta hover:bg-[#C86345] text-white font-bold py-3 px-6 rounded-xl transition-colors text-lg">
+            Masuk Dashboard
+          </button>
+        </form>
+      </div>
+
+      <!-- Dashboard Content (shown after login) -->
+      <div id="admin-dashboard" class="hidden space-y-8">
+        
+        <!-- Stats Cards -->
+        <section id="admin-stats">
+          <!-- Rendered by JS -->
+        </section>
+
+        <!-- User Monitor -->
+        <section>
+          <div id="user-table">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+
+        <!-- Package Manager -->
+        <section>
+          <div id="package-manager">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+
+        <!-- Field Note Manager -->
+        <section>
+          <div id="fieldnote-manager">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gradient-to-br from-navy to-[#1a2947] text-white py-6">
+    <div class="container mx-auto px-4 text-center text-sm opacity-70">
+      <p>&copy; 2026 Latimojong Board. Admin Dashboard — Demo Only.</p>
+      <p class="mt-1">⚠️ Data disimpan di localStorage (demo only, bukan production-ready)</p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    // Admin App
+    const AdminApp = {
+      init() {
+        if (AuthManager.isAdminLoggedIn()) {
+          this.showDashboard();
+        } else {
+          this.showLogin();
+        }
+      },
+
+      showLogin() {
+        document.getElementById('admin-login').classList.remove('hidden');
+        document.getElementById('admin-dashboard').classList.add('hidden');
+        
+        document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          this.handleLogin();
+        });
+      },
+
+      showDashboard() {
+        document.getElementById('admin-login').classList.add('hidden');
+        document.getElementById('admin-dashboard').classList.remove('hidden');
+        
+        AdminDashboard.init();
+      },
+
+      handleLogin() {
+        const username = document.getElementById('admin-username').value;
+        const password = document.getElementById('admin-password').value;
+
+        if (AuthManager.loginAdmin(username, password)) {
+          this.showDashboard();
+        } else {
+          alert('Username atau password salah!');
+        }
+      },
+
+      logout() {
+        AuthManager.logout();
+        window.location.href = 'admin.html';
+      }
+    };
+
+    // Initialize
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => AdminApp.init());
+    } else {
+      AdminApp.init();
+    }
+
+    // Show loader on page load
+    window.addEventListener('load', () => {
+      MotionEngine.showMountainLoader(3478);
+      setTimeout(() => MotionEngine.hideMountainLoader(), 2000);
     });
   </script>
 </body>

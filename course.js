@@ -1,858 +1,597 @@
-/**
- * Latimojong Academy — 5-Mountain Linear Course Dashboard & 4-Stage Lesson Player
- * Pure linear progressive EdTech modules (zero dice or board game mechanics).
- */
-(function (global) {
-  'use strict';
+// Latimojong Board: Course Workspace Logic
+// ponytail: Vanilla JS, no framework, localStorage state only
 
-  const Data = global.LatimojongData;
-  const Auth = global.LatimojongAuth;
-  const App = global.LatimojongApp;
+const CourseEngine = {
+  currentMountain: null,
+  currentChallenge: null,
+  speechSynthesis: window.speechSynthesis,
 
-  let selectedMountainId = 'bulusaraung';
-  let activeStage = 1; // 1..4
-  let survivalTimerId = null;
+  init() {
+    this.loadCurrentProgress();
+    this.renderMountainList();
+    this.renderProgressBar();
+    this.renderPassport();
+  },
 
-  function clearSurvivalTimer() {
-    if (survivalTimerId) {
-      global.clearInterval(survivalTimerId);
-      survivalTimerId = null;
-    }
-  }
-
-  function shuffleArray(arr) {
-    const copy = arr.slice();
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = copy[i];
-      copy[i] = copy[j];
-      copy[j] = tmp;
-    }
-    return copy;
-  }
-
-  function initCoursePage() {
-    if (global.LatimojongMotion) {
-      global.LatimojongMotion.init('bg-motion-canvas');
-    }
-
-    const user = Auth.getCurrentUser();
-    const unauthEl = document.getElementById('course-unauth-state');
-    const noPkgEl = document.getElementById('course-nopkg-state');
-    const mainEl = document.getElementById('course-main-workspace');
-
+  loadCurrentProgress() {
+    const user = AuthManager.getCurrentUser();
     if (!user) {
-      unauthEl.style.display = 'block';
-      noPkgEl.style.display = 'none';
-      mainEl.style.display = 'none';
+      window.location.href = 'login.html';
       return;
     }
 
-    if (!user.activePackageId) {
-      unauthEl.style.display = 'none';
-      noPkgEl.style.display = 'block';
-      mainEl.style.display = 'none';
-      document.getElementById('quick-claim-free-btn').addEventListener('click', function () {
-        Auth.activatePackageForCurrentUser('free-bulusaraung', 'Aktivasi Gratis B2P');
-        initCoursePage();
-      });
-      return;
-    }
+    // Load first unlocked mountain
+    const unlocked = user.progress?.mountainsUnlocked || [1];
+    this.loadMountain(unlocked[0]);
+  },
 
-    unauthEl.style.display = 'none';
-    noPkgEl.style.display = 'none';
-    mainEl.style.display = 'block';
+  renderMountainList() {
+    const user = AuthManager.getCurrentUser();
+    const unlocked = user.progress?.mountainsUnlocked || [1];
+    const container = document.getElementById('mountain-list');
+    if (!container) return;
 
-    // Default to first incomplete unlocked mountain
-    const firstUnlocked = Data.MOUNTAINS.find(function (m) {
-      return Auth.isMountainUnlocked(user, m.id) && !Auth.getMountainProgress(user, m.id).stage4Done;
-    });
-    if (firstUnlocked) {
-      selectedMountainId = firstUnlocked.id;
-    }
-
-    bindTopbarControls();
-    renderAll();
-  }
-
-  function bindTopbarControls() {
-    const phaseSel = document.getElementById('course-phase-select');
-    const projBtn = document.getElementById('projector-toggle-btn');
-    const passportBtn = document.getElementById('open-passport-btn');
-    const logoutBtn = document.getElementById('course-logout-btn');
-
-    if (phaseSel && !phaseSel.dataset.bound) {
-      phaseSel.dataset.bound = '1';
-      phaseSel.addEventListener('change', function () {
-        Auth.setGradePhase(phaseSel.value);
-        renderAll();
-      });
-    }
-
-    if (projBtn && !projBtn.dataset.bound) {
-      projBtn.dataset.bound = '1';
-      projBtn.addEventListener('click', function () {
-        const active = document.body.classList.toggle('projector-mode');
-        projBtn.textContent = active ? 'Keluar Mode Proyektor' : 'Mode Proyektor Kelas';
-      });
-    }
-
-    if (passportBtn && !passportBtn.dataset.bound) {
-      passportBtn.dataset.bound = '1';
-      passportBtn.addEventListener('click', openPassportModal);
-    }
-
-    if (logoutBtn && !logoutBtn.dataset.bound) {
-      logoutBtn.dataset.bound = '1';
-      logoutBtn.addEventListener('click', function () {
-        Auth.logout();
-        global.location.href = 'login.html';
-      });
-    }
-
-    document.querySelectorAll('[data-close-course-modal]').forEach(function (btn) {
-      if (btn.dataset.bound) return;
-      btn.dataset.bound = '1';
-      btn.addEventListener('click', function () {
-        App.closeAccessibleModal(btn.getAttribute('data-close-course-modal'));
-      });
-    });
-
-    if (!document.body.dataset.courseModalBound) {
-      document.body.dataset.courseModalBound = '1';
-      document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) {
-        backdrop.addEventListener('click', function (ev) {
-          if (ev.target === backdrop) App.closeAccessibleModal(backdrop.id);
-        });
-      });
-      document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape') {
-          document.querySelectorAll('.modal-backdrop.is-open').forEach(function (m) {
-            App.closeAccessibleModal(m.id);
-          });
-        }
-      });
-    }
-  }
-
-  function renderAll() {
-    clearSurvivalTimer();
-    const user = Auth.getCurrentUser();
-    if (!user) return;
-    renderTopbar(user);
-    renderExpeditionHub(user);
-    renderLessonPlayer(user);
-  }
-
-  function renderTopbar(user) {
-    const pkgs = Data.getPackages();
-    const pkg = pkgs.find(function (p) { return p.id === user.activePackageId; }) || { name: user.activePackageId, tier: 'free' };
-    const summary = Auth.getUserLearningSummary(user);
-    const phase = Data.GRADE_PHASES[user.gradePhase || 'A'];
-
-    document.getElementById('student-name-badge').textContent = user.name;
-    document.getElementById('student-school-meta').textContent =
-      (user.schoolName || 'SD Sulawesi Selatan') + ' • Paket: ' + pkg.name + ' • Fokus: ' + phase.ipasFocus;
-    document.getElementById('course-phase-select').value = user.gradePhase || 'A';
-    document.getElementById('passport-counter-badge').textContent =
-      'Paspor Satwa: ' + summary.discoveredAnimals + '/10 • Gunung: ' + summary.completedMountains + '/5 (' + summary.overallPercent + '%)';
-
-    const progFill = document.getElementById('expedition-progress-fill');
-    if (progFill) {
-      progFill.style.width = summary.overallPercent + '%';
-    }
-
-    const upgradeBtn = document.getElementById('course-upgrade-btn');
-    if (pkg.tier === 'free') {
-      upgradeBtn.style.display = 'inline-flex';
-      upgradeBtn.onclick = function () {
-        openParentGateUpgradeModal('bawakaraeng');
-      };
-    } else {
-      upgradeBtn.style.display = 'none';
-    }
-  }
-
-  function renderExpeditionHub(user) {
-    const hub = document.getElementById('expedition-hub');
-    hub.innerHTML = Data.MOUNTAINS.map(function (m) {
-      const unlocked = Auth.isMountainUnlocked(user, m.id);
-      const prog = Auth.getMountainProgress(user, m.id);
-      const isSelected = m.id === selectedMountainId;
-      const cls = [
-        'hub-node',
-        isSelected ? 'is-selected' : '',
-        prog.stage4Done ? 'is-completed' : '',
-        !unlocked ? 'is-locked' : ''
-      ].join(' ');
-
-      let statusBadge = '<span class="pill pill-olive">Siap Dipelajari</span>';
-      if (!unlocked) {
-        statusBadge = `<span class="pill pill-terra">${Data.icon('lock', 'ui-icon-sm')}<span>Terkunci</span></span>`;
-      } else if (prog.stage4Done) {
-        statusBadge = `<span class="pill pill-success">${Data.icon('check', 'ui-icon-sm')}<span>Selesai</span></span>`;
-      }
+    container.innerHTML = MOUNTAINS.map(mountain => {
+      const isUnlocked = unlocked.includes(mountain.id);
+      const isCompleted = user.progress?.mountainsCompleted?.includes(mountain.id);
 
       return `
-        <button type="button" class="${cls}" data-hub-mountain="${m.id}">
-          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-            ${Data.renderMountainBadgeSVG(m.id, unlocked)}
-            ${statusBadge}
+        <button 
+          class="mountain-card ${!isUnlocked ? 'locked' : ''} ${isCompleted ? 'completed' : ''}"
+          onclick="CourseEngine.loadMountain(${mountain.id})"
+          ${!isUnlocked ? 'disabled' : ''}>
+          <div class="flex items-start justify-between mb-3">
+            <div>
+              <h3 class="font-bold text-lg text-[#0F1B36]">${mountain.name}</h3>
+              <p class="text-sm text-[#8B865C]">${mountain.elevation} mdpl</p>
+            </div>
+            ${isCompleted ? '<span class="text-2xl">🏆</span>' : ''}
+            ${!isUnlocked ? '<span class="text-2xl">🔒</span>' : ''}
           </div>
-          <strong style="font-family:var(--font-display);font-size:0.98rem;">${m.order}. ${m.name}</strong>
-          <span style="font-size:0.8rem;color:var(--navy-muted);">${m.elevation} • ${m.region}</span>
+          <p class="text-xs text-[#0F1B36] opacity-70">${mountain.region}</p>
         </button>
       `;
     }).join('');
+  },
 
-    hub.querySelectorAll('.hub-node').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const mId = btn.getAttribute('data-hub-mountain');
-        if (!Auth.isMountainUnlocked(user, mId)) {
-          openParentGateUpgradeModal(mId);
-          return;
-        }
-        selectedMountainId = mId;
-        activeStage = 1;
-        renderAll();
-      });
-    });
-  }
+  loadMountain(mountainId) {
+    MotionEngine.showMountainLoader(MOUNTAINS.find(m => m.id === mountainId)?.elevation || 1353);
 
-  function renderLessonPlayer(user) {
-    const m = Data.getMountainById(selectedMountainId);
-    const prog = Auth.getMountainProgress(user, m.id);
-    const phaseInfo = Data.GRADE_PHASES[user.gradePhase || 'A'];
+    setTimeout(() => {
+      this.currentMountain = MOUNTAINS.find(m => m.id === mountainId);
+      if (!this.currentMountain) return;
 
-    // Header of active mountain
-    document.getElementById('active-mountain-title').textContent = 'Sub-Course ' + m.order + ': ' + m.name + ' (' + m.elevation + ')';
-    document.getElementById('active-mountain-meta').textContent =
-      'Basecamp: ' + m.basecamp + ' (' + m.language + ') • Kawasan: ' + m.reserve + ' • ' + phaseInfo.short;
+      this.renderMountainDetails();
+      this.renderChallenges();
+      this.renderAnimals();
+      this.renderLanguageQuest();
+      
+      MotionEngine.hideMountainLoader();
+    }, 2000);
+  },
 
-    // 4-Stage Stepper
-    const stages = [
-      { num: 1, title: '1. Bahasa Adat Basecamp', done: prog.stage1Done },
-      { num: 2, title: '2. Survival 5 Detik', done: prog.stage2Done },
-      { num: 3, title: '3. Anatomi Satwa Endemik', done: isStage3Done(m, prog) },
-      { num: 4, title: '4. Puncak & Voucher O2O', done: prog.stage4Done }
-    ];
+  renderMountainDetails() {
+    const container = document.getElementById('mountain-details');
+    if (!container || !this.currentMountain) return;
 
-    const stepperEl = document.getElementById('stage-stepper');
-    stepperEl.innerHTML = stages.map(function (st) {
-      const cls = [
-        'stage-tab',
-        activeStage === st.num ? 'is-active' : '',
-        st.done ? 'is-done' : ''
-      ].join(' ');
-      return `<button type="button" class="${cls}" data-stage="${st.num}">
-        ${st.done ? '✓ ' : ''}${st.title}
-      </button>`;
-    }).join('');
-
-    stepperEl.querySelectorAll('.stage-tab').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        activeStage = Number(btn.getAttribute('data-stage'));
-        clearSurvivalTimer();
-        renderLessonPlayer(Auth.getCurrentUser());
-      });
-    });
-
-    const stageHost = document.getElementById('stage-content-host');
-    if (activeStage === 1) renderStage1Language(stageHost, m, prog, user);
-    else if (activeStage === 2) renderStage2Survival(stageHost, m, prog, user);
-    else if (activeStage === 3) renderStage3Fauna(stageHost, m, prog, user);
-    else renderStage4Summit(stageHost, m, prog, user);
-  }
-
-  function isStage3Done(mountain, prog) {
-    return mountain.animals.every(function (a) {
-      const found = (prog.discoveredHotspots && prog.discoveredHotspots[a.id]) || [];
-      return found.length >= a.hotspots.length;
-    });
-  }
-
-  // --- STAGE 1: Basecamp Indigenous Language Speaking ---
-  function renderStage1Language(host, m, prog, user) {
-    const targetChips = m.wordChips;
-    let assembled = prog.stage1Done ? targetChips.slice() : [];
-    let bank = prog.stage1Done ? [] : shuffleArray(targetChips);
-
-    function draw() {
-      const isComplete = assembled.length === targetChips.length &&
-        assembled.every(function (w, i) { return w === targetChips[i]; });
-
-      host.innerHTML = `
-        <span class="pill pill-olive">Tahap 1 • Bahasa Adat ${m.basecamp} (${m.language})</span>
-        <h3 style="margin:0.65rem 0 0.3rem;">Susun &amp; Ucapkan Sapaan Penjaga Hutan</h3>
-        <p style="margin:0 0 0.85rem;color:var(--navy-muted);">
-          Arti kalimat: <em>"${m.sentenceMeaning}"</em>
-        </p>
-
-        <div class="alert alert-info" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+    container.innerHTML = `
+      <div class="bg-gradient-to-br from-[#F6F1EB] to-[#D3BBA3] rounded-2xl p-8 shadow-lg">
+        <div class="flex items-start justify-between mb-6">
           <div>
-            <strong>Kalimat Target (${m.language}):</strong><br>
-            <span style="font-family:var(--font-display);font-size:1.08rem;">"${m.sentence}"</span>
+            <h2 class="text-3xl font-bold text-[#0F1B36] mb-2">${this.currentMountain.name}</h2>
+            <p class="text-[#8B865C] text-lg font-medium">${this.currentMountain.elevation} mdpl · ${this.currentMountain.region}</p>
           </div>
-          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem;">
-            <button type="button" id="s1-speak-btn" class="btn btn-secondary btn-sm">${Data.icon('speaker', 'ui-icon-sm')}<span>Putar Pelafalan</span></button>
-            <span id="s1-audio-status" style="font-size:0.78rem;color:var(--navy-muted);"></span>
+          <div class="text-right">
+            <div class="text-sm text-[#8B865C] mb-1">Basecamp</div>
+            <div class="font-semibold text-[#0F1B36]">${this.currentMountain.basecamp}</div>
           </div>
         </div>
 
-        <label class="form-label" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
-          <span>Susunan Kalimat Kamu (ketuk kata di bawah untuk menyusun):</span>
-          <span class="pill pill-olive">${assembled.length}/${targetChips.length} kata</span>
-        </label>
-        <div class="sentence-dropzone" id="s1-dropzone">
-          ${assembled.length
-            ? assembled.map(function (w, idx) {
-                return `<button type="button" class="word-chip is-placed" data-remove-idx="${idx}">${w}</button>`;
-              }).join('')
-            : '<span style="color:var(--navy-muted);font-size:0.9rem;">Ketuk potongan kata di bawah secara berurutan...</span>'}
+        <div class="grid md:grid-cols-2 gap-4 mb-6">
+          <div class="bg-white/50 rounded-xl p-4">
+            <div class="text-sm text-[#8B865C] mb-1">Kawasan Konservasi</div>
+            <div class="font-medium text-[#0F1B36]">${this.currentMountain.reserve}</div>
+          </div>
+          <div class="bg-white/50 rounded-xl p-4">
+            <div class="text-sm text-[#8B865C] mb-1">Ekologi</div>
+            <div class="font-medium text-[#0F1B36]">${this.currentMountain.ecology}</div>
+          </div>
         </div>
 
-        <div class="word-bank" id="s1-bank">
-          ${bank.map(function (w, idx) {
-            return `<button type="button" class="word-chip" data-pick-idx="${idx}">${w}</button>`;
-          }).join('')}
+        <div class="relative h-3 bg-[#D3BBA3] rounded-full overflow-hidden">
+          <div class="absolute top-0 left-0 h-full bg-gradient-to-r from-[#8B865C] to-[#D87355] rounded-full transition-all duration-1000"
+               style="width: 0%"
+               id="elevation-progress"></div>
         </div>
+        <div class="text-sm text-[#8B865C] mt-2 text-center">Progres Ketinggian</div>
+      </div>
+    `;
 
-        <div id="s1-hint" class="alert alert-warning" style="display:none;margin-top:0.85rem;"></div>
+    // Animate progress bar
+    setTimeout(() => {
+      const user = AuthManager.getCurrentUser();
+      const completed = user.progress?.mountainsCompleted?.includes(this.currentMountain.id);
+      const progress = completed ? 100 : (user.progress?.currentElevation || 0);
+      document.getElementById('elevation-progress').style.width = progress + '%';
+    }, 100);
+  },
 
-        ${isComplete ? `
-          <div class="takeaway-box" style="margin-top:1rem;">
-            <strong>${Data.icon('sparkles', 'ui-icon-sm')} Hebat!</strong> ${m.languageTakeaway}
+  renderChallenges() {
+    const container = document.getElementById('challenges-section');
+    if (!container || !this.currentMountain) return;
+
+    container.innerHTML = `
+      <h3 class="text-2xl font-bold text-[#0F1B36] mb-4">🌲 Tantangan Survival Hutan</h3>
+      <div class="grid md:grid-cols-2 gap-4">
+        ${this.currentMountain.challenges.map((challenge, idx) => `
+          <div class="challenge-card bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-shadow">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="font-bold text-lg text-[#0F1B36]">${challenge.title}</h4>
+              <span class="text-2xl">${idx + 1}️⃣</span>
+            </div>
+            <p class="text-[#8B865C] mb-4">${challenge.instruction}</p>
+            <button 
+              onclick="CourseEngine.startChallenge('${challenge.id}')"
+              class="w-full bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              Mulai Tantangan
+            </button>
           </div>
-          <div style="margin-top:1rem;display:flex;justify-content:flex-end;">
-            <button type="button" id="s1-next-btn" class="btn btn-primary"><span>Lanjut ke Tahap 2: Survival 5 Detik</span>${Data.icon('arrowRight', 'ui-icon-sm')}</button>
+        `).join('')}
+      </div>
+    `;
+  },
+
+  startChallenge(challengeId) {
+    const challenge = this.currentMountain.challenges.find(c => c.id === challengeId);
+    if (!challenge) return;
+
+    this.currentChallenge = challenge;
+    this.renderChallengeModal(challenge);
+  },
+
+  renderChallengeModal(challenge) {
+    const modal = document.createElement('div');
+    modal.id = 'challenge-modal';
+    modal.className = 'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4';
+    
+    modal.innerHTML = `
+      <div class="bg-[#F6F1EB] rounded-2xl max-w-2xl w-full p-8 relative max-h-[90vh] overflow-y-auto">
+        <button onclick="document.getElementById('challenge-modal').remove()" 
+                class="absolute top-4 right-4 text-3xl text-[#8B865C] hover:text-[#0F1B36]">&times;</button>
+        
+        <h3 class="text-2xl font-bold text-[#0F1B36] mb-4">${challenge.title}</h3>
+        <p class="text-[#8B865C] mb-6">${challenge.instruction}</p>
+        
+        <div id="challenge-interface" class="mb-6">
+          ${this.renderChallengeInterface(challenge)}
+        </div>
+        
+        <div id="challenge-hint" class="hidden bg-yellow-100 border-l-4 border-yellow-500 p-4 rounded mb-4">
+          <p class="text-sm text-yellow-800"><strong>Petunjuk:</strong> ${challenge.hint}</p>
+        </div>
+        
+        <div id="challenge-result" class="hidden"></div>
+        
+        <div class="flex gap-3">
+          <button onclick="CourseEngine.showHint()" 
+                  class="flex-1 bg-[#8B865C] hover:bg-[#7A7548] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+            💡 Petunjuk
+          </button>
+          <button onclick="CourseEngine.checkChallengeAnswer()" 
+                  id="check-answer-btn"
+                  class="flex-1 bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+            Cek Jawaban
+          </button>
+        </div>
+      </div>
+    `;
+    
+    document.body.appendChild(modal);
+  },
+
+  renderChallengeInterface(challenge) {
+    // Simple interactive UI based on challenge type
+    switch (challenge.type) {
+      case 'stepping-stones':
+        return `
+          <div class="grid grid-cols-4 gap-3">
+            ${Array.from({length: 8}, (_, i) => `
+              <button class="stepping-stone aspect-square bg-[#D3BBA3] hover:bg-[#8B865C] rounded-lg transition-colors text-2xl"
+                      data-index="${i}"
+                      onclick="this.classList.toggle('selected'); this.classList.toggle('bg-[#D87355]')">
+                🪨
+              </button>
+            `).join('')}
           </div>
-        ` : `
-          <div style="margin-top:1rem;display:flex;gap:0.65rem;flex-wrap:wrap;">
-            <button type="button" id="s1-reset-btn" class="btn btn-secondary btn-sm">Ulang Susunan</button>
-            ${user.gradePhase === 'A' ? '<button type="button" id="s1-auto-btn" class="btn btn-olive btn-sm">Bantu Kata Berikutnya (Fase A)</button>' : ''}
+          <p class="text-sm text-[#8B865C] mt-3">Klik batu untuk menyusun jalur (${challenge.correctPattern.length} batu)</p>
+        `;
+
+      case 'butterfly-habitat':
+        return `
+          <div class="grid grid-cols-3 gap-3">
+            <button class="habitat-option p-4 bg-white rounded-xl hover:shadow-lg transition-shadow" data-answer="pipevine" onclick="CourseEngine.selectAnswer(this, 'pipevine')">
+              <div class="text-4xl mb-2">🌿</div>
+              <div class="text-sm font-medium">Tanaman Pipa</div>
+            </button>
+            <button class="habitat-option p-4 bg-white rounded-xl hover:shadow-lg transition-shadow" data-answer="grass" onclick="CourseEngine.selectAnswer(this, 'grass')">
+              <div class="text-4xl mb-2">🌾</div>
+              <div class="text-sm font-medium">Rumput</div>
+            </button>
+            <button class="habitat-option p-4 bg-white rounded-xl hover:shadow-lg transition-shadow" data-answer="cactus" onclick="CourseEngine.selectAnswer(this, 'cactus')">
+              <div class="text-4xl mb-2">🌵</div>
+              <div class="text-sm font-medium">Kaktus</div>
+            </button>
           </div>
-        `}
+        `;
+
+      case 'compass-summit':
+        return `
+          <div class="text-center">
+            <div class="inline-block relative mb-4">
+              <div class="w-48 h-48 rounded-full border-8 border-[#8B865C] relative bg-white">
+                <div class="absolute top-2 left-1/2 -translate-x-1/2 font-bold text-[#D87355]">N</div>
+                <div class="absolute bottom-2 left-1/2 -translate-x-1/2 font-bold">S</div>
+                <div class="absolute left-2 top-1/2 -translate-y-1/2 font-bold">W</div>
+                <div class="absolute right-2 top-1/2 -translate-y-1/2 font-bold">E</div>
+              </div>
+            </div>
+            <div class="mt-4">
+              <label class="block text-sm font-medium text-[#0F1B36] mb-2">Masukkan bearing kompas (dalam derajat):</label>
+              <input type="number" id="compass-input" min="0" max="360" 
+                     class="w-full px-4 py-3 rounded-xl border-2 border-[#D3BBA3] focus:border-[#D87355] focus:outline-none text-center text-2xl font-bold"
+                     placeholder="000">
+            </div>
+          </div>
+        `;
+
+      default:
+        return `<p class="text-[#8B865C]">Tantangan interaktif sedang dimuat...</p>`;
+    }
+  },
+
+  selectAnswer(button, answer) {
+    document.querySelectorAll('.habitat-option').forEach(b => b.classList.remove('ring-4', 'ring-[#D87355]'));
+    button.classList.add('ring-4', 'ring-[#D87355]');
+    button.dataset.selected = 'true';
+  },
+
+  showHint() {
+    document.getElementById('challenge-hint').classList.remove('hidden');
+  },
+
+  checkChallengeAnswer() {
+    const challenge = this.currentChallenge;
+    if (!challenge) return;
+
+    let isCorrect = false;
+    const resultDiv = document.getElementById('challenge-result');
+
+    switch (challenge.type) {
+      case 'stepping-stones':
+        const selected = Array.from(document.querySelectorAll('.stepping-stone.selected')).map(el => parseInt(el.dataset.index));
+        isCorrect = JSON.stringify(selected.sort((a,b) => a-b)) === JSON.stringify(challenge.correctPattern);
+        break;
+
+      case 'butterfly-habitat':
+      case 'eagle-spotting':
+      case 'water-rattan':
+        const selectedBtn = document.querySelector('.habitat-option[data-selected="true"]');
+        isCorrect = selectedBtn?.dataset.answer === challenge.correctAnswer;
+        break;
+
+      case 'compass-summit':
+        const compassInput = document.getElementById('compass-input');
+        isCorrect = compassInput && compassInput.value === challenge.correctAnswer;
+        break;
+
+      default:
+        isCorrect = true; // Auto-pass for unimplemented challenges
+    }
+
+    if (isCorrect) {
+      resultDiv.className = 'bg-green-100 border-l-4 border-green-500 p-4 rounded';
+      resultDiv.innerHTML = `
+        <p class="text-green-800 font-semibold mb-2">🎉 Berhasil! Tantangan selesai!</p>
+        <p class="text-green-700 text-sm">Kamu berhasil menyelesaikan tantangan ini. Lanjut ke satwa endemik!</p>
       `;
-
-      document.getElementById('s1-speak-btn').addEventListener('click', function () {
-        App.speakIndigenousSentence(m.sentence, document.getElementById('s1-audio-status'));
-      });
-
-      host.querySelectorAll('[data-pick-idx]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const idx = Number(btn.getAttribute('data-pick-idx'));
-          const word = bank[idx];
-          const expected = targetChips[assembled.length];
-          if (word !== expected) {
-            // Zero-punishment visual hint
-            const hintEl = document.getElementById('s1-hint');
-            hintEl.textContent = 'Petunjuk ramah: Kata berikutnya seharusnya "' + expected + '". Yuk coba pilih kata itu!';
-            hintEl.style.display = 'block';
-            return;
-          }
-          bank.splice(idx, 1);
-          assembled.push(word);
-          if (assembled.length === targetChips.length) {
-            Auth.saveMountainProgress(m.id, function (p) {
-              p.stage1Done = true;
-              return p;
-            });
-            App.playFriendlyChime();
-          }
-          draw();
-        });
-      });
-
-      host.querySelectorAll('[data-remove-idx]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          if (isComplete) return;
-          const idx = Number(btn.getAttribute('data-remove-idx'));
-          const removed = assembled.splice(idx, 1)[0];
-          bank.push(removed);
-          draw();
-        });
-      });
-
-      const resetBtn = document.getElementById('s1-reset-btn');
-      if (resetBtn) {
-        resetBtn.addEventListener('click', function () {
-          assembled = [];
-          bank = shuffleArray(targetChips);
-          draw();
-        });
-      }
-
-      const autoBtn = document.getElementById('s1-auto-btn');
-      if (autoBtn) {
-        autoBtn.addEventListener('click', function () {
-          const nextWord = targetChips[assembled.length];
-          const bankIdx = bank.indexOf(nextWord);
-          if (bankIdx !== -1) {
-            bank.splice(bankIdx, 1);
-            assembled.push(nextWord);
-            if (assembled.length === targetChips.length) {
-              Auth.saveMountainProgress(m.id, function (p) {
-                p.stage1Done = true;
-                return p;
-              });
-            }
-            draw();
-          }
-        });
-      }
-
-      const nextBtn = document.getElementById('s1-next-btn');
-      if (nextBtn) {
-        nextBtn.addEventListener('click', function () {
-          activeStage = 2;
-          renderAll();
-        });
-      }
-    }
-    draw();
-  }
-
-  // --- STAGE 2: Forest Survival 5-Second Interactive Challenge (Phase A/B/C Dynamic) ---
-  function renderStage2Survival(host, m, prog, user) {
-    const phase = user.gradePhase || 'A';
-    const challenge = m.survivalByPhase[phase] || m.survivalByPhase.A;
-    let timerRunning = false;
-    let timeLeft = 5.0;
-    let answeredCorrect = prog.stage2Done;
-    let feedbackHtml = '';
-
-    function renderSurvivalUI() {
-      const optionsShuffled = challenge.options; // Keep clear order or shuffle cleanly
-      host.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-          <span class="pill pill-terra">Tahap 2 • Misi Survival 5 Detik (${Data.GRADE_PHASES[phase].short})</span>
-          <span class="pill pill-olive" id="s2-timer-label">${answeredCorrect ? 'Misi Selesai ✓' : 'Waktu: ' + timeLeft.toFixed(1) + ' detik'}</span>
-        </div>
-        <h3 style="margin:0.65rem 0 0.35rem;">${challenge.title}</h3>
-        <p style="margin:0 0 0.65rem;font-size:1rem;">${challenge.prompt}</p>
-
-        <div class="timer-bar-track" aria-hidden="true">
-          <div id="s2-timer-fill" class="timer-bar-fill" style="width:${answeredCorrect ? 100 : (timeLeft / 5) * 100}%;"></div>
-        </div>
-
-        ${(!timerRunning && !answeredCorrect) ? `
-          <div class="alert alert-info" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
-            <span>Siap menguji ketangkasan bertahan hidup di alam selama 5 detik? Tidak ada hukuman jika waktu habis!</span>
-            <button type="button" id="s2-start-btn" class="btn btn-primary btn-sm">${Data.icon('timer', 'ui-icon-sm')}<span>Mulai Hitung 5 Detik</span></button>
-          </div>
-        ` : ''}
-
-        <div id="s2-options">
-          ${optionsShuffled.map(function (opt, idx) {
-            const cls = answeredCorrect && opt.correct ? 'quiz-option is-correct' : 'quiz-option';
-            return `<button type="button" class="${cls}" data-opt-idx="${idx}">${opt.text}</button>`;
-          }).join('')}
-        </div>
-
-        <div id="s2-feedback">${feedbackHtml}</div>
-
-        ${answeredCorrect ? `
-          <div class="takeaway-box" style="margin-top:0.85rem;">
-            <strong>${challenge.takeaway}</strong>
-          </div>
-          <div style="margin-top:1rem;display:flex;justify-content:flex-end;">
-            <button type="button" id="s2-next-btn" class="btn btn-primary"><span>Lanjut ke Tahap 3: Anatomi Satwa Endemik</span>${Data.icon('arrowRight', 'ui-icon-sm')}</button>
-          </div>
-        ` : ''}
+      
+      // Unlock animals for this mountain
+      const mountainAnimals = ANIMALS.filter(a => a.mountainId === this.currentMountain.id);
+      mountainAnimals.forEach(animal => AuthManager.unlockAnimal(animal.id));
+      
+      this.updateElevation();
+      
+      setTimeout(() => {
+        document.getElementById('challenge-modal').remove();
+        this.renderAnimals();
+      }, 2000);
+      
+    } else {
+      resultDiv.className = 'bg-orange-100 border-l-4 border-orange-500 p-4 rounded';
+      resultDiv.innerHTML = `
+        <p class="text-orange-800 font-semibold mb-2">🤔 Belum tepat, coba lagi!</p>
+        <p class="text-orange-700 text-sm">Lihat petunjuk untuk membantu kamu.</p>
       `;
-
-      const startBtn = document.getElementById('s2-start-btn');
-      if (startBtn) {
-        startBtn.addEventListener('click', startTimer);
-      }
-
-      host.querySelectorAll('[data-opt-idx]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const idx = Number(btn.getAttribute('data-opt-idx'));
-          const opt = optionsShuffled[idx];
-          clearSurvivalTimer();
-          timerRunning = false;
-
-          if (opt.correct) {
-            answeredCorrect = true;
-            Auth.saveMountainProgress(m.id, function (p) {
-              p.stage2Done = true;
-              return p;
-            });
-            App.playFriendlyChime();
-            feedbackHtml = '<div class="alert alert-success">Tepat sekali! Keputusanmu menjaga keselamatan tim sekaligus kelestarian alam.</div>';
-            renderSurvivalUI();
-          } else {
-            btn.classList.add('is-wrong');
-            feedbackHtml = `<div class="alert alert-warning"><strong>Petunjuk Tanpa Hukuman:</strong> ${challenge.hint}</div>`;
-            document.getElementById('s2-feedback').innerHTML = feedbackHtml;
-          }
-        });
-      });
-
-      const nextBtn = document.getElementById('s2-next-btn');
-      if (nextBtn) {
-        nextBtn.addEventListener('click', function () {
-          activeStage = 3;
-          renderAll();
-        });
-      }
     }
 
-    function startTimer() {
-      clearSurvivalTimer();
-      timerRunning = true;
-      timeLeft = 5.0;
-      feedbackHtml = '';
-      renderSurvivalUI();
+    resultDiv.classList.remove('hidden');
+  },
 
-      survivalTimerId = global.setInterval(function () {
-        timeLeft = Math.max(0, timeLeft - 0.1);
-        const fill = document.getElementById('s2-timer-fill');
-        const lbl = document.getElementById('s2-timer-label');
-        if (fill) fill.style.width = ((timeLeft / 5) * 100) + '%';
-        if (lbl) lbl.textContent = 'Waktu: ' + timeLeft.toFixed(1) + ' detik';
-
-        if (timeLeft <= 0) {
-          clearSurvivalTimer();
-          timerRunning = false;
-          const fb = document.getElementById('s2-feedback');
-          if (fb) {
-            fb.innerHTML = `<div class="alert alert-warning">
-              <strong>Waktu 5 detik selesai — Tenang, tidak ada poin hilang!</strong> ${challenge.hint}
-              <div style="margin-top:0.5rem;"><button type="button" id="s2-retry-timer" class="btn btn-secondary btn-sm">Coba Ulang 5 Detik</button></div>
-            </div>`;
-            document.getElementById('s2-retry-timer').addEventListener('click', startTimer);
-          }
-        }
-      }, 100);
+  updateElevation() {
+    const user = AuthManager.getCurrentUser();
+    const newElevation = Math.min(100, (user.progress?.currentElevation || 0) + 20);
+    AuthManager.updateProgress({ currentElevation: newElevation });
+    
+    if (newElevation >= 100) {
+      AuthManager.completeMountain(this.currentMountain.id);
+      this.showSummitBadge();
     }
+  },
 
-    renderSurvivalUI();
-  }
+  showSummitBadge() {
+    const badge = {
+      mountainId: this.currentMountain.id,
+      name: `Penakluk ${this.currentMountain.name}`,
+      icon: '🏔️',
+      elevation: this.currentMountain.elevation
+    };
+    AuthManager.addBadge(badge);
 
-  // --- STAGE 3: Nature Reserve & Endemic Fauna Anatomical Tap ---
-  let selectedAnimalTabIdx = 0;
-  let selectedHotspotByAnimal = {};
+    // Generate voucher
+    const voucher = AuthManager.generateVoucher(this.currentMountain.id, this.currentMountain.reserve);
 
-  function renderStage3Fauna(host, m, prog) {
-    const animal = m.animals[selectedAnimalTabIdx] || m.animals[0];
-    const discovered = (prog.discoveredHotspots && prog.discoveredHotspots[animal.id]) || [];
-    const activeHsId = selectedHotspotByAnimal[animal.id] || discovered[0] || animal.hotspots[0].id;
-    const activeHs = animal.hotspots.find(function (h) { return h.id === activeHsId; }) || animal.hotspots[0];
-    const stage3Complete = isStage3Done(m, prog);
+    alert(`🎉 Selamat! Kamu mencapai puncak ${this.currentMountain.name}!\n\nVoucher diskon 10%: ${voucher.code}\nBerlaku untuk kunjungan ke ${voucher.destination}`);
+    
+    this.renderProgressBar();
+    this.renderPassport();
+  },
 
-    host.innerHTML = `
-      <span class="pill pill-olive">Tahap 3 • Cagar Alam &amp; Ketuk Anatomi Satwa Endemik</span>
-      <h3 style="margin:0.65rem 0 0.25rem;">${m.reserve}</h3>
-      <p style="margin:0 0 1rem;color:var(--navy-muted);">Ketuk semua 3 titik nomor pada masing-masing satwa untuk mengoleksi stempel di Paspor 10 Satwa Endemik!</p>
+  renderAnimals() {
+    const container = document.getElementById('animals-section');
+    if (!container || !this.currentMountain) return;
 
-      <div style="display:flex;gap:0.65rem;flex-wrap:wrap;margin-bottom:1.1rem;">
-        ${m.animals.map(function (a, idx) {
-          const count = ((prog.discoveredHotspots && prog.discoveredHotspots[a.id]) || []).length;
-          const active = idx === selectedAnimalTabIdx ? 'btn-olive' : 'btn-secondary';
-          return `<button type="button" class="btn btn-sm ${active}" data-fauna-tab="${idx}">
-            ${count >= a.hotspots.length ? '✓ ' : ''}${a.name} (${count}/${a.hotspots.length})
-          </button>`;
+    const user = AuthManager.getCurrentUser();
+    const mountainAnimals = ANIMALS.filter(a => a.mountainId === this.currentMountain.id);
+    const unlockedIds = user.progress?.animalsUnlocked || [];
+
+    container.innerHTML = `
+      <h3 class="text-2xl font-bold text-[#0F1B36] mb-4">🦎 Satwa Endemik</h3>
+      <div class="grid md:grid-cols-2 gap-6">
+        ${mountainAnimals.map(animal => {
+          const isUnlocked = unlockedIds.includes(animal.id);
+          return `
+            <div class="animal-card bg-white rounded-xl p-6 shadow-md ${isUnlocked ? '' : 'opacity-50'}">
+              <div class="flex items-start justify-between mb-4">
+                <div>
+                  <h4 class="font-bold text-lg text-[#0F1B36]">${isUnlocked ? animal.name : '???'}</h4>
+                  <p class="text-sm italic text-[#8B865C]">${isUnlocked ? animal.scientificName : 'Selesaikan tantangan untuk buka'}</p>
+                </div>
+                <span class="text-3xl">${isUnlocked ? this.getAnimalEmoji(animal.type) : '🔒'}</span>
+              </div>
+              ${isUnlocked ? `
+                <div class="mb-4">
+                  <div class="text-sm text-[#8B865C] mb-2">Status Konservasi:</div>
+                  <div class="inline-block bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-xs font-medium">
+                    ${animal.conservationStatus}
+                  </div>
+                </div>
+                <p class="text-sm text-[#0F1B36] mb-4">${animal.funFact}</p>
+                <div class="flex gap-2">
+                  ${animal.hotspots.map((hotspot, idx) => `
+                    <button onclick="CourseEngine.showHotspot(${animal.id}, ${idx})" 
+                            class="flex-1 bg-[#D87355] hover:bg-[#C86345] text-white text-sm font-medium py-2 px-3 rounded-lg transition-colors">
+                      Aku Tahu #${idx + 1}
+                    </button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
         }).join('')}
       </div>
-
-      <div class="bento-2" style="align-items:center;">
-        <div id="s3-svg-host">
-          ${Data.renderAnimalSVG(animal.id, animal.hotspots, discovered, activeHs.id)}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:0.8rem;">
-          <div>
-            <span class="pill pill-terra">${animal.badge}</span>
-            <h4 style="margin:0.45rem 0 0.15rem;font-size:1.3rem;">${animal.name}</h4>
-            <p style="margin:0;font-size:0.86rem;color:var(--navy-muted);"><em>${animal.latin}</em> — ${animal.summary}</p>
-          </div>
-
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-            ${animal.hotspots.map(function (hs, idx) {
-              const isDisc = discovered.indexOf(hs.id) !== -1;
-              return `<button type="button" class="btn btn-sm ${hs.id === activeHs.id ? 'btn-primary' : 'btn-secondary'}" data-hs-btn="${hs.id}">
-                ${isDisc ? '✓' : idx + 1}. ${hs.title}
-              </button>`;
-            }).join('')}
-          </div>
-
-          <div class="insight-box">
-            <strong>${activeHs.title}:</strong>
-            <p style="margin:0.35rem 0 0;">${activeHs.fact}</p>
-          </div>
-          <div class="takeaway-box">
-            <strong>${activeHs.takeaway}</strong>
-          </div>
-        </div>
-      </div>
-
-      ${stage3Complete ? `
-        <div class="alert alert-success" style="margin-top:1.15rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
-          <span style="display:inline-flex;align-items:center;gap:0.45rem;">${Data.icon('sparkles', 'ui-icon-sm')} Kedua satwa endemik ${m.name} berhasil dicatat ke Paspor Digitalmu!</span>
-          <button type="button" id="s3-next-btn" class="btn btn-primary btn-sm"><span>Lanjut ke Tahap 4: Milestone Puncak</span>${Data.icon('arrowRight', 'ui-icon-sm')}</button>
-        </div>
-      ` : ''}
     `;
+  },
 
-    host.querySelectorAll('[data-fauna-tab]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        selectedAnimalTabIdx = Number(btn.getAttribute('data-fauna-tab'));
-        renderLessonPlayer(Auth.getCurrentUser());
-      });
-    });
+  getAnimalEmoji(type) {
+    const emojis = {
+      insect: '🦋',
+      mammal: '🐒',
+      bird: '🦅'
+    };
+    return emojis[type] || '🦎';
+  },
 
-    function inspectHotspot(hsId) {
-      selectedHotspotByAnimal[animal.id] = hsId;
-      Auth.saveMountainProgress(m.id, function (p) {
-        if (!p.discoveredHotspots) p.discoveredHotspots = {};
-        const arr = p.discoveredHotspots[animal.id] || [];
-        if (arr.indexOf(hsId) === -1) {
-          arr.push(hsId);
-          App.playFriendlyChime();
-        }
-        p.discoveredHotspots[animal.id] = arr;
-        return p;
-      });
-      renderAll();
-    }
+  showHotspot(animalId, hotspotIndex) {
+    const animal = ANIMALS.find(a => a.id === animalId);
+    if (!animal) return;
 
-    host.querySelectorAll('.svg-hotspot').forEach(function (hsEl) {
-      hsEl.addEventListener('click', function () {
-        inspectHotspot(hsEl.getAttribute('data-hotspot-id'));
-      });
-      hsEl.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          inspectHotspot(hsEl.getAttribute('data-hotspot-id'));
-        }
-      });
-    });
+    const hotspot = animal.hotspots[hotspotIndex];
+    if (!hotspot) return;
 
-    host.querySelectorAll('[data-hs-btn]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        inspectHotspot(btn.getAttribute('data-hs-btn'));
-      });
-    });
+    // Show modal with hotspot info
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4';
+    modal.innerHTML = `
+      <div class="bg-[#F6F1EB] rounded-2xl max-w-md w-full p-8 text-center">
+        <div class="text-6xl mb-4">${this.getAnimalEmoji(animal.type)}</div>
+        <h3 class="text-xl font-bold text-[#0F1B36] mb-2">${hotspot.label}</h3>
+        <p class="text-[#8B865C] text-lg mb-6">${hotspot.fact}</p>
+        <button onclick="this.closest('.fixed').remove()" 
+                class="bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-3 px-8 rounded-xl transition-colors">
+          Aku Tahu! 🧠
+        </button>
+      </div>
+    `;
+    document.body.appendChild(modal);
 
-    const nextBtn = document.getElementById('s3-next-btn');
-    if (nextBtn) {
-      nextBtn.addEventListener('click', function () {
-        activeStage = 4;
-        renderAll();
-      });
-    }
-  }
+    // Try text-to-speech
+    this.speak(hotspot.fact);
+  },
 
-  // --- STAGE 4: Summit Milestone, Speaking Assessment & O2O Eco-Tourism Voucher ---
-  function renderStage4Summit(host, m, prog, user) {
-    const isSummitDone = prog.stage4Done;
-    const isFreeUser = user.activePackageId === 'free-bulusaraung';
+  speak(text) {
+    if (!this.speechSynthesis || MotionEngine.prefersReducedMotion) return;
 
-    host.innerHTML = `
-      <span class="pill pill-terra">Tahap 4 • Milestone Puncak &amp; Penilaian Ucap Kalimat Penuh</span>
-      <h3 style="margin:0.65rem 0 0.3rem;">Ucapkan Kalimat Penuh ${m.name} (${m.elevation})</h3>
-      <p style="margin:0 0 1rem;color:var(--navy-muted);">
-        Latih pengucapan kalimat adat lengkap dari ${m.basecamp} untuk merayakan pencapaian puncak dan membuka Voucher Ekowisata O2O!
-      </p>
+    this.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'id-ID';
+    utterance.rate = 0.9;
+    this.speechSynthesis.speak(utterance);
+  },
 
-      <div class="bento-card" style="background:var(--olive-soft);margin-bottom:1.1rem;">
-        <p style="margin:0 0 0.35rem;font-size:0.84rem;font-weight:700;color:var(--olive-dark);">${m.language}</p>
-        <p style="margin:0 0 0.45rem;font-family:var(--font-display);font-size:1.3rem;">"${m.sentence}"</p>
-        <p style="margin:0 0 0.85rem;font-size:0.94rem;color:var(--navy-muted);">Artinya: <em>${m.sentenceMeaning}</em></p>
-        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
-          <button type="button" id="s4-listen-btn" class="btn btn-secondary btn-sm">${Data.icon('speaker', 'ui-icon-sm')}<span>Dengarkan Contoh</span></button>
-          <button type="button" id="s4-complete-btn" class="btn btn-primary btn-sm">
-            ${isSummitDone
-              ? Data.icon('check', 'ui-icon-sm') + '<span>Kalimat Puncak Sudah Dikuasai</span>'
-              : Data.icon('mic', 'ui-icon-sm') + '<span>Saya Sudah Ucapkan &amp; Selesaikan Puncak</span>'}
+  renderLanguageQuest() {
+    const container = document.getElementById('language-section');
+    if (!container || !this.currentMountain) return;
+
+    const words = this.currentMountain.sentence.split(' ');
+
+    container.innerHTML = `
+      <h3 class="text-2xl font-bold text-[#0F1B36] mb-4">🗣️ Kuis Bahasa ${this.currentMountain.language}</h3>
+      <div class="bg-white rounded-xl p-6 shadow-md">
+        <p class="text-[#8B865C] mb-4">Susun kata-kata ini menjadi kalimat yang benar:</p>
+        <div class="mb-4">
+          <div class="text-sm text-[#0F1B36] opacity-70 mb-2">Terjemahan:</div>
+          <p class="italic text-[#8B865C]">"${this.currentMountain.sentenceTranslation}"</p>
+        </div>
+        <div id="word-blocks" class="flex flex-wrap gap-2 mb-4">
+          ${this.shuffle(words).map((word, idx) => `
+            <button class="word-block bg-[#D3BBA3] hover:bg-[#8B865C] hover:text-white px-4 py-2 rounded-lg font-medium transition-colors"
+                    data-word="${word}"
+                    onclick="CourseEngine.addWordToSentence(this)">
+              ${word}
+            </button>
+          `).join('')}
+        </div>
+        <div id="sentence-builder" class="min-h-[60px] bg-[#F6F1EB] rounded-xl p-4 mb-4 flex flex-wrap gap-2 items-center">
+          <span class="text-[#8B865C] text-sm">Susun di sini...</span>
+        </div>
+        <div class="flex gap-3">
+          <button onclick="CourseEngine.clearSentence()" 
+                  class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+            Reset
           </button>
-          <span id="s4-speech-status" style="font-size:0.84rem;color:var(--navy-muted);"></span>
+          <button onclick="CourseEngine.checkLanguageQuest()" 
+                  class="flex-1 bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+            Cek & Ucapkan
+          </button>
         </div>
+        <div id="language-result" class="hidden mt-4"></div>
       </div>
-
-      ${isSummitDone ? `
-        <div class="bento-2">
-          <div class="bento-card" style="background:#F6FBF8;border-color:var(--success);">
-            <span class="pill pill-success">Sertifikat Puncak Terbuka</span>
-            <h4 style="margin:0.6rem 0 0.25rem;font-size:1.25rem;">Selamat, ${user.name}!</h4>
-            <p style="margin:0 0 0.6rem;font-size:0.92rem;">Kamu telah menaklukkan Sub-Course ${m.order} <strong>${m.name}</strong> (${m.elevation}) pada level ${Data.GRADE_PHASES[user.gradePhase].short}.</p>
-            <div class="takeaway-box"><strong>Kompetensi IPAS &amp; P5:</strong> Memahami hubungan tradisi lokal, pelestarian cagar alam, dan adaptasi satwa endemik Sulawesi Selatan.</div>
-          </div>
-
-          <div class="bento-card" style="background:#FFF8F5;border-color:var(--terra-btn);">
-            <span class="pill pill-terra">Voucher Afiliasi Ekowisata O2O</span>
-            <h4 style="margin:0.6rem 0 0.25rem;font-size:1.2rem;">${m.o2o.partner}</h4>
-            <p style="margin:0 0 0.65rem;font-size:0.9rem;color:var(--navy-muted);">${m.o2o.discount} • ${m.o2o.commissionNote}</p>
-            <div style="display:flex;align-items:center;justify-content:space-between;background:#FFFFFF;border:2px dashed var(--terra-btn);border-radius:14px;padding:0.7rem 0.9rem;">
-              <strong id="voucher-code-text" style="font-family:var(--font-display);font-size:1.2rem;letter-spacing:0.06em;">${prog.voucherCode}</strong>
-              <button type="button" id="copy-voucher-btn" class="btn btn-secondary btn-sm">Salin Kode</button>
-            </div>
-          </div>
-        </div>
-
-        ${isFreeUser ? `
-          <div class="sponsor-banner" style="margin-top:1.25rem;">
-            <div>
-              <span class="pill pill-terra">Langkah Berikutnya • Gerbang Orang Tua</span>
-              <h4 style="margin:0.45rem 0 0.2rem;">Siap Melanjutkan ke Gunung Bawakaraeng, Lompobattang, Nona &amp; Latimojong?</h4>
-              <p style="margin:0;font-size:0.9rem;color:var(--navy-muted);">Lihat laporan belajar mini anak dan buka seluruh 5 gunung dengan Paket Ekspedisi (Rp99.000/semester).</p>
-            </div>
-            <button type="button" id="s4-unlock-5-btn" class="btn btn-primary">Buka 5 Gunung via Parent Gate</button>
-          </div>
-        ` : ''}
-      ` : ''}
     `;
+  },
 
-    document.getElementById('s4-listen-btn').addEventListener('click', function () {
-      App.speakIndigenousSentence(m.sentence, document.getElementById('s4-speech-status'));
-    });
-
-    document.getElementById('s4-complete-btn').addEventListener('click', function () {
-      Auth.saveMountainProgress(m.id, function (p) {
-        p.stage1Done = true;
-        p.stage4Done = true;
-        if (!p.voucherCode) {
-          p.voucherCode = Auth.generateVoucherCode(m);
-        }
-        return p;
-      });
-      App.playFriendlyChime();
-      renderAll();
-    });
-
-    const copyBtn = document.getElementById('copy-voucher-btn');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', function () {
-        const code = document.getElementById('voucher-code-text').textContent;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(code);
-        }
-        copyBtn.textContent = '✓ Tersalin';
-      });
+  shuffle(array) {
+    const arr = [...array];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
     }
+    return arr;
+  },
 
-    const unlock5Btn = document.getElementById('s4-unlock-5-btn');
-    if (unlock5Btn) {
-      unlock5Btn.addEventListener('click', function () {
-        openParentGateUpgradeModal('bawakaraeng');
-      });
-    }
-  }
+  addWordToSentence(button) {
+    const builder = document.getElementById('sentence-builder');
+    const placeholder = builder.querySelector('span');
+    if (placeholder) placeholder.remove();
 
-  // --- Kid-Safe Parent Gate + Mini Learning Report + Upgrade Checkout Modal ---
-  function openParentGateUpgradeModal(targetMountainId) {
-    const user = Auth.getCurrentUser();
-    const targetM = Data.getMountainById(targetMountainId);
-    const summary = Auth.getUserLearningSummary(user);
-    const challenge = Auth.createParentChallenge();
-    const paidPkgs = Data.getPackages().filter(function (p) { return p.tier !== 'free'; });
+    const word = button.dataset.word;
+    const wordEl = document.createElement('div');
+    wordEl.className = 'bg-[#8B865C] text-white px-3 py-1 rounded-lg font-medium cursor-pointer hover:bg-red-500 transition-colors';
+    wordEl.textContent = word;
+    wordEl.onclick = function() { this.remove(); };
+    builder.appendChild(wordEl);
 
-    const body = document.getElementById('course-parent-modal-body');
-    body.innerHTML = `
-      <span class="pill pill-terra">Gerbang Orang Tua &amp; Laporan Belajar Mini</span>
-      <h3 style="margin:0.65rem 0 0.3rem;">Buka ${targetM.name} &amp; Seluruh 5 Gunung Sulsel</h3>
-      <p style="margin:0 0 0.85rem;font-size:0.9rem;color:var(--navy-muted);">
-        Laporan progres <strong>${user.name}</strong> (${Data.GRADE_PHASES[user.gradePhase].short}):
-      </p>
-      <div class="alert alert-info">
-        • Gunung selesai: <strong>${summary.completedMountains}/5</strong><br>
-        • Satwa endemik ditelusuri: <strong>${summary.discoveredAnimals}/10</strong> (${summary.totalHotspots} titik anatomi)<br>
-        • Kalimat bahasa daerah dikuasai: <strong>${summary.sentencesMastered}/5</strong><br>
-        • Kemajuan keseluruhan IPAS &amp; P5: <strong>${summary.overallPercent}%</strong>
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="cp-pkg-select">Pilih Paket Akses Penuh</label>
-        <select id="cp-pkg-select" class="form-control">
-          ${paidPkgs.map(function (p) {
-            return `<option value="${p.id}">${p.name} (${p.priceLabel} ${p.billingCycle})</option>`;
-          }).join('')}
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="cp-pg-ans">Verifikasi Dewasa: Berapa <strong>${challenge.questionText}</strong></label>
-        <input id="cp-pg-ans" type="number" class="form-control" placeholder="Masukkan hasil perkalian...">
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="cp-pay-method">Metode Simulasi</label>
-        <select id="cp-pay-method" class="form-control">
-          <option value="QRIS Simulasi">QRIS Instan (Simulasi)</option>
-          <option value="e-Wallet Simulasi">GoPay / OVO / Dana (Simulasi)</option>
-          <option value="Uji Coba Sekolah 14 Hari (Dana BOS)">Uji Coba 14 Hari Sekolah / BOS</option>
-        </select>
-      </div>
-      <div id="cp-err" class="alert alert-error" style="display:none;"></div>
-      <button type="button" id="cp-unlock-btn" class="btn btn-primary" style="width:100%;">Verifikasi &amp; Buka Semua 5 Gunung</button>
-    `;
+    button.disabled = true;
+    button.classList.add('opacity-30');
+  },
 
-    App.openAccessibleModal('course-parent-modal');
-
-    document.getElementById('cp-unlock-btn').addEventListener('click', function () {
-      const val = Number(document.getElementById('cp-pg-ans').value);
-      const err = document.getElementById('cp-err');
-      if (val !== challenge.answer) {
-        err.textContent = 'Jawaban verifikasi belum tepat. Silakan periksa kembali perkalian di atas.';
-        err.style.display = 'block';
-        return;
-      }
-      const pkgId = document.getElementById('cp-pkg-select').value;
-      const method = document.getElementById('cp-pay-method').value;
-      Auth.activatePackageForCurrentUser(pkgId, method + ' + Parent Gate');
-      App.closeAccessibleModal('course-parent-modal');
-      selectedMountainId = targetMountainId;
-      activeStage = 1;
-      App.playFriendlyChime();
-      renderAll();
+  clearSentence() {
+    const builder = document.getElementById('sentence-builder');
+    builder.innerHTML = '<span class="text-[#8B865C] text-sm">Susun di sini...</span>';
+    
+    document.querySelectorAll('.word-block').forEach(btn => {
+      btn.disabled = false;
+      btn.classList.remove('opacity-30');
     });
-  }
+  },
 
-  // --- Paspor 10 Satwa Endemik & IPAS/P5 Report Modal ---
-  function openPassportModal() {
-    const user = Auth.getCurrentUser();
-    const summary = Auth.getUserLearningSummary(user);
-    const allAnimals = Data.getAllAnimals();
+  checkLanguageQuest() {
+    const builder = document.getElementById('sentence-builder');
+    const words = Array.from(builder.querySelectorAll('div')).map(el => el.textContent);
+    const userSentence = words.join(' ');
+    const correctSentence = this.currentMountain.sentence;
 
-    const cards = allAnimals.map(function (a) {
-      const p = Auth.getMountainProgress(user, a.mountainId);
-      const found = (p.discoveredHotspots && p.discoveredHotspots[a.id]) || [];
-      const complete = found.length >= a.hotspots.length;
-      return `
-        <div class="bento-card" style="padding:0.85rem;background:${complete ? '#F6FBF8' : '#F6F1EB'};">
-          ${Data.renderAnimalSVG(a.id, [], [])}
-          <strong style="display:block;margin-top:0.45rem;font-size:0.9rem;">${a.name}</strong>
-          <span style="font-size:0.76rem;color:var(--navy-muted);">${a.mountainName}</span><br>
-          <span class="pill ${complete ? 'pill-success' : 'pill-olive'}" style="margin-top:0.35rem;font-size:0.72rem;">
-            ${complete ? '✓ Tercatat (' + found.length + '/' + a.hotspots.length + ')' : 'Anatomi: ' + found.length + '/' + a.hotspots.length}
-          </span>
-        </div>
+    const resultDiv = document.getElementById('language-result');
+    
+    if (userSentence === correctSentence) {
+      resultDiv.className = 'bg-green-100 border-l-4 border-green-500 p-4 rounded';
+      resultDiv.innerHTML = `
+        <p class="text-green-800 font-semibold">🎉 Sempurna! Sekarang dengarkan pengucapannya:</p>
+        <p class="text-green-700 italic mt-2">"${correctSentence}"</p>
       `;
-    }).join('');
+      this.speak(correctSentence);
+    } else {
+      resultDiv.className = 'bg-orange-100 border-l-4 border-orange-500 p-4 rounded';
+      resultDiv.innerHTML = `
+        <p class="text-orange-800 font-semibold">Belum tepat, coba lagi!</p>
+        <p class="text-orange-700 text-sm mt-2">Kalimat yang benar: "${correctSentence}"</p>
+      `;
+    }
 
-    const vouchersHtml = summary.vouchers.length
-      ? summary.vouchers.map(function (v) {
-          return `<li><strong>${v.code}</strong> — ${v.partner} (${v.discount})</li>`;
-        }).join('')
-      : '<li>Belum ada voucher terbuka. Selesaikan Tahap 4 di gunung mana saja untuk mendapat voucher O2O!</li>';
+    resultDiv.classList.remove('hidden');
+  },
 
-    document.getElementById('course-passport-body').innerHTML = `
-      <span class="pill pill-olive">Paspor Digital 10 Satwa Endemik &amp; Rapor IPAS/P5</span>
-      <h3 style="margin:0.6rem 0 0.25rem;">${user.name} • ${Data.GRADE_PHASES[user.gradePhase].label}</h3>
-      <p style="margin:0 0 1rem;color:var(--navy-muted);font-size:0.9rem;">
-        Progres Kurikulum: <strong>${summary.overallPercent}%</strong> • Satwa Dikuasai: <strong>${summary.discoveredAnimals}/10</strong> • Gunung Lulus: <strong>${summary.completedMountains}/5</strong>
-      </p>
-      <div class="bento-3" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0.75rem;margin-bottom:1.1rem;">
-        ${cards}
-      </div>
-      <div class="alert alert-info" style="margin-bottom:0;">
-        <strong>Voucher Ekowisata O2O Anda:</strong>
-        <ul style="margin:0.4rem 0 0 1.2rem;padding:0;">${vouchersHtml}</ul>
+  renderProgressBar() {
+    const container = document.getElementById('progress-bar');
+    if (!container) return;
+
+    const user = AuthManager.getCurrentUser();
+    const completed = user.progress?.mountainsCompleted?.length || 0;
+    const total = user.progress?.mountainsUnlocked?.length || 1;
+    const percentage = (completed / total) * 100;
+
+    container.innerHTML = `
+      <div class="bg-white rounded-xl p-4 shadow-md">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-sm font-medium text-[#0F1B36]">Progres Ekspedisi</span>
+          <span class="text-sm font-bold text-[#D87355]">${completed}/${total} Gunung</span>
+        </div>
+        <div class="h-2 bg-[#D3BBA3] rounded-full overflow-hidden">
+          <div class="h-full bg-[#D87355] rounded-full transition-all duration-500" style="width: ${percentage}%"></div>
+        </div>
       </div>
     `;
+  },
 
-    App.openAccessibleModal('course-passport-modal');
+  renderPassport() {
+    const container = document.getElementById('passport-section');
+    if (!container) return;
+
+    const user = AuthManager.getCurrentUser();
+    const unlocked = user.progress?.animalsUnlocked || [];
+    
+    container.innerHTML = `
+      <h3 class="text-2xl font-bold text-[#0F1B36] mb-4">🎒 Paspor Penjelajah Digital</h3>
+      <div class="bg-white rounded-xl p-6 shadow-md">
+        <div class="grid grid-cols-5 gap-3">
+          ${ANIMALS.slice(0, 10).map(animal => {
+            const isUnlocked = unlocked.includes(animal.id);
+            return `
+              <div class="text-center">
+                <div class="text-4xl mb-1">${isUnlocked ? this.getAnimalEmoji(animal.type) : '🔒'}</div>
+                <div class="text-xs text-[#8B865C]">${isUnlocked ? animal.name.split(' ')[0] : '???'}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="mt-4 text-center text-sm text-[#8B865C]">
+          ${unlocked.length}/10 Spesies Terkumpul
+        </div>
+      </div>
+    `;
   }
+};
 
-  global.LatimojongCourse = {
-    init: initCoursePage
-  };
-})(window);
+// Export
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = CourseEngine;
+}

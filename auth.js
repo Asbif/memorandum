@@ -1,302 +1,244 @@
-/**
- * Latimojong Academy — Demonstration Auth, Parent Gate, Package Checkout & Progress Persistence
- * Note: Authentication is demonstration-only via browser localStorage.
- */
-(function (global) {
-  'use strict';
+// Latimojong Board: Authentication & Package Management
+// ponytail: localStorage only, NOT production-ready, demo purposes
 
-  const Data = global.LatimojongData;
+const AuthManager = {
+  STORAGE_KEY: 'latimojong_user',
+  ADMIN_CREDENTIALS: { username: 'admin', password: 'latimojong2026' },
 
-  function getCurrentUserId() {
-    try {
-      return localStorage.getItem(Data.STORAGE_KEYS.CURRENT_USER);
-    } catch (e) {
-      return null;
-    }
-  }
+  // Get current user
+  getCurrentUser() {
+    const data = localStorage.getItem(this.STORAGE_KEY);
+    return data ? JSON.parse(data) : null;
+  },
 
-  function setCurrentUserId(userId) {
-    try {
-      if (userId) {
-        localStorage.setItem(Data.STORAGE_KEYS.CURRENT_USER, userId);
-      } else {
-        localStorage.removeItem(Data.STORAGE_KEYS.CURRENT_USER);
-      }
-    } catch (e) {
-      // Ignore storage errors
-    }
-  }
-
-  function getCurrentUser() {
-    const id = getCurrentUserId();
-    if (!id) return null;
-    const users = Data.getUsers();
-    return users.find(function (u) { return u.id === id; }) || null;
-  }
-
-  function updateUser(updatedUser) {
-    const users = Data.getUsers();
-    const idx = users.findIndex(function (u) { return u.id === updatedUser.id; });
-    if (idx !== -1) {
-      users[idx] = updatedUser;
-    } else {
-      users.unshift(updatedUser);
-    }
-    Data.saveUsers(users);
-    return updatedUser;
-  }
-
-  function loginByEmailOrId(identifier) {
-    const clean = (identifier || '').trim().toLowerCase();
-    if (!clean) return { ok: false, error: 'Masukkan email atau nama pengguna.' };
-    const users = Data.getUsers();
-    const found = users.find(function (u) {
-      return u.id.toLowerCase() === clean ||
-             u.email.toLowerCase() === clean ||
-             u.name.toLowerCase() === clean;
-    });
-    if (!found) {
-      return { ok: false, error: 'Akun demo belum terdaftar. Gunakan tab Daftar Cepat di sebelah atau pilih akun demo.' };
-    }
-    setCurrentUserId(found.id);
-    return { ok: true, user: found };
-  }
-
-  function registerDemoUser(payload) {
-    const name = (payload.name || '').trim();
-    const email = (payload.email || '').trim().toLowerCase();
-    const gradePhase = payload.gradePhase || 'A';
-    const schoolName = (payload.schoolName || '').trim() || 'Sekolah Dasar Sulawesi Selatan';
-
-    if (!name || name.length < 2) {
-      return { ok: false, error: 'Nama siswa minimal 2 huruf.' };
-    }
-    if (!email) {
-      return { ok: false, error: 'Email atau username demo wajib diisi.' };
-    }
-
-    const users = Data.getUsers();
-    const existing = users.find(function (u) { return u.email.toLowerCase() === email; });
-    if (existing) {
-      // Update grade phase & log in smoothly for frictionless demo UX
-      existing.name = name;
-      existing.gradePhase = gradePhase;
-      existing.schoolName = schoolName;
-      updateUser(existing);
-      setCurrentUserId(existing.id);
-      return { ok: true, user: existing, existed: true };
-    }
-
-    const newUser = {
-      id: 'stu-' + Date.now(),
-      name: name,
-      email: email,
-      gradePhase: ['A', 'B', 'C'].indexOf(gradePhase) !== -1 ? gradePhase : 'A',
-      schoolName: schoolName,
-      activePackageId: null,
-      unlockedMountains: [],
-      progress: {},
+  // Register/Login student
+  loginStudent(name, email, gradePhase) {
+    const user = {
+      id: 'user_' + Date.now(),
+      name,
+      email,
+      gradePhase, // 'A', 'B', or 'C'
+      role: 'student',
+      package: null, // Will be set after package selection
+      progress: {
+        mountainsCompleted: [],
+        animalsUnlocked: [],
+        badges: [],
+        currentElevation: 0,
+        vouchers: []
+      },
       createdAt: new Date().toISOString()
     };
 
-    users.unshift(newUser);
-    Data.saveUsers(users);
-    setCurrentUserId(newUser.id);
-    return { ok: true, user: newUser, existed: false };
-  }
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    return user;
+  },
 
-  function logout() {
-    setCurrentUserId(null);
-  }
-
-  function setGradePhase(phase) {
-    const user = getCurrentUser();
-    if (!user) return null;
-    if (['A', 'B', 'C'].indexOf(phase) === -1) return user;
-    user.gradePhase = phase;
-    return updateUser(user);
-  }
-
-  function activatePackageForCurrentUser(packageId, paymentMethod) {
-    const user = getCurrentUser();
-    if (!user) return { ok: false, error: 'Silakan masuk terlebih dahulu.' };
-    const packages = Data.getPackages();
-    const pkg = packages.find(function (p) { return p.id === packageId; });
-    if (!pkg) return { ok: false, error: 'Paket tidak ditemukan.' };
-
-    user.activePackageId = pkg.id;
-    const existingUnlocked = Array.isArray(user.unlockedMountains) ? user.unlockedMountains : [];
-    const merged = Array.from(new Set(existingUnlocked.concat(pkg.unlockedMountains || ['bulusaraung'])));
-    user.unlockedMountains = merged;
-    updateUser(user);
-
-    Data.addPurchaseLog({
-      id: 'log-' + Date.now(),
-      userName: user.name,
-      userEmail: user.email,
-      packageId: pkg.id,
-      packageName: pkg.name,
-      amount: pkg.priceValue || 0,
-      method: paymentMethod || (pkg.tier === 'free' ? 'Aktivasi Gratis B2P' : 'QRIS Simulasi + Parent Gate'),
-      timestamp: new Date().toISOString()
-    });
-
-    return { ok: true, user: user, pkg: pkg };
-  }
-
-  function isMountainUnlocked(user, mountainId) {
-    if (!user || !user.activePackageId) return false;
-    const unlocked = user.unlockedMountains || [];
-    return unlocked.indexOf(mountainId) !== -1;
-  }
-
-  function getMountainProgress(user, mountainId) {
-    if (!user || !user.progress || !user.progress[mountainId]) {
-      return {
-        stage1Done: false,
-        stage2Done: false,
-        discoveredHotspots: {},
-        stage4Done: false,
-        voucherCode: null
+  // Admin login
+  loginAdmin(username, password) {
+    if (username === this.ADMIN_CREDENTIALS.username && 
+        password === this.ADMIN_CREDENTIALS.password) {
+      const admin = {
+        id: 'admin',
+        username,
+        role: 'admin',
+        loginAt: new Date().toISOString()
       };
+      sessionStorage.setItem('admin_session', JSON.stringify(admin));
+      return admin;
     }
-    return user.progress[mountainId];
-  }
+    return null;
+  },
 
-  function saveMountainProgress(mountainId, updater) {
-    const user = getCurrentUser();
-    if (!user) return null;
-    if (!user.progress) user.progress = {};
-    const current = getMountainProgress(user, mountainId);
-    const updated = updater(Object.assign({}, current));
-    user.progress[mountainId] = updated;
-    return updateUser(user);
-  }
+  // Check if admin logged in
+  isAdminLoggedIn() {
+    const session = sessionStorage.getItem('admin_session');
+    return session !== null;
+  },
 
-  function generateVoucherCode(mountain) {
-    const prefix = (mountain.o2o && mountain.o2o.codePrefix) ? mountain.o2o.codePrefix : 'LTM-SUL';
-    const rand = Math.floor(1000 + Math.random() * 9000);
-    return prefix + '-' + rand;
-  }
+  // Logout
+  logout() {
+    localStorage.removeItem(this.STORAGE_KEY);
+    sessionStorage.removeItem('admin_session');
+  },
 
-  function getUserLearningSummary(user) {
-    const targetUser = user || getCurrentUser();
-    if (!targetUser) {
-      return {
-        completedMountains: 0,
-        discoveredAnimals: 0,
-        totalHotspots: 0,
-        sentencesMastered: 0,
-        vouchers: [],
-        overallPercent: 0
-      };
-    }
+  // Activate package
+  activatePackage(packageId) {
+    const user = this.getCurrentUser();
+    if (!user) return false;
 
-    let completedMountains = 0;
-    let discoveredAnimals = 0;
-    let totalHotspots = 0;
-    let sentencesMastered = 0;
-    let totalStepsDone = 0;
-    const vouchers = [];
-
-    Data.MOUNTAINS.forEach(function (m) {
-      const p = getMountainProgress(targetUser, m.id);
-      if (p.stage1Done) {
-        sentencesMastered++;
-        totalStepsDone++;
-      }
-      if (p.stage2Done) totalStepsDone++;
-      let animalSteps = 0;
-      m.animals.forEach(function (a) {
-        const found = (p.discoveredHotspots && p.discoveredHotspots[a.id]) || [];
-        totalHotspots += found.length;
-        if (found.length >= a.hotspots.length) {
-          discoveredAnimals++;
-          animalSteps++;
-        }
-      });
-      if (animalSteps === m.animals.length) totalStepsDone++;
-      if (p.stage4Done) {
-        completedMountains++;
-        totalStepsDone++;
-      }
-      if (p.voucherCode) {
-        vouchers.push({
-          mountainName: m.name,
-          partner: m.o2o.partner,
-          discount: m.o2o.discount,
-          code: p.voucherCode
-        });
-      }
-    });
-
-    const overallPercent = Math.round((totalStepsDone / (Data.MOUNTAINS.length * 4)) * 100);
-    return {
-      completedMountains: completedMountains,
-      discoveredAnimals: discoveredAnimals,
-      totalHotspots: totalHotspots,
-      sentencesMastered: sentencesMastered,
-      vouchers: vouchers,
-      overallPercent: overallPercent
+    user.package = {
+      id: packageId,
+      activatedAt: new Date().toISOString(),
+      expiresAt: this.calculateExpiry(packageId)
     };
-  }
 
-  function createParentChallenge() {
-    const pairs = [
-      [12, 7], [14, 6], [13, 8], [15, 6], [16, 4], [11, 9], [17, 5], [18, 4]
+    // Unlock mountains based on package
+    if (packageId === 'free') {
+      user.progress.mountainsUnlocked = [1];
+    } else {
+      user.progress.mountainsUnlocked = [1, 2, 3, 4, 5];
+    }
+
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    return true;
+  },
+
+  calculateExpiry(packageId) {
+    const now = new Date();
+    switch (packageId) {
+      case 'free':
+        return null; // No expiry
+      case 'semester':
+        return new Date(now.setMonth(now.getMonth() + 6)).toISOString();
+      case 'monthly':
+        return new Date(now.setMonth(now.getMonth() + 1)).toISOString();
+      case 'school':
+      case 'csr':
+        return new Date(now.setFullYear(now.getFullYear() + 1)).toISOString();
+      default:
+        return null;
+    }
+  },
+
+  // Check if user has active package
+  hasActivePackage() {
+    const user = this.getCurrentUser();
+    if (!user || !user.package) return false;
+
+    if (!user.package.expiresAt) return true; // Free tier
+
+    const expiry = new Date(user.package.expiresAt);
+    return expiry > new Date();
+  },
+
+  // Update progress
+  updateProgress(updates) {
+    const user = this.getCurrentUser();
+    if (!user) return false;
+
+    user.progress = { ...user.progress, ...updates };
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    return true;
+  },
+
+  // Complete mountain
+  completeMountain(mountainId) {
+    const user = this.getCurrentUser();
+    if (!user) return false;
+
+    if (!user.progress.mountainsCompleted.includes(mountainId)) {
+      user.progress.mountainsCompleted.push(mountainId);
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    }
+    return true;
+  },
+
+  // Unlock animal
+  unlockAnimal(animalId) {
+    const user = this.getCurrentUser();
+    if (!user) return false;
+
+    if (!user.progress.animalsUnlocked.includes(animalId)) {
+      user.progress.animalsUnlocked.push(animalId);
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    }
+    return true;
+  },
+
+  // Add badge
+  addBadge(badge) {
+    const user = this.getCurrentUser();
+    if (!user) return false;
+
+    user.progress.badges.push({
+      ...badge,
+      earnedAt: new Date().toISOString()
+    });
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    return true;
+  },
+
+  // Generate voucher
+  generateVoucher(mountainId, destination) {
+    const code = 'LATI' + mountainId + Date.now().toString(36).toUpperCase();
+    const voucher = {
+      code,
+      mountainId,
+      destination,
+      discount: '10%',
+      generatedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(), // 180 days
+      used: false
+    };
+
+    const user = this.getCurrentUser();
+    if (user) {
+      user.progress.vouchers.push(voucher);
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    }
+
+    return voucher;
+  },
+
+  // Parent gate (multiplication check)
+  verifyParentGate(answer, correctAnswer) {
+    return parseInt(answer) === correctAnswer;
+  },
+
+  // Get grade-appropriate difficulty
+  getDifficulty(gradePhase) {
+    const difficulties = {
+      'A': 'easy',    // Grades 1-2
+      'B': 'medium',  // Grades 3-4
+      'C': 'hard'     // Grades 5-6
+    };
+    return difficulties[gradePhase] || 'medium';
+  },
+
+  // Admin: Get all users (from localStorage, demo only)
+  getAllUsers() {
+    // In real app, this would be backend API
+    // For demo, return sample data + current user
+    const currentUser = this.getCurrentUser();
+    const sampleUsers = [
+      {
+        id: 'demo_1',
+        name: 'Aisyah Putri',
+        email: 'aisyah@demo.com',
+        gradePhase: 'B',
+        package: { id: 'semester' },
+        progress: { mountainsCompleted: [1, 2], animalsUnlocked: [1, 2, 3, 4] }
+      },
+      {
+        id: 'demo_2',
+        name: 'Muhammad Rizki',
+        email: 'rizki@demo.com',
+        gradePhase: 'A',
+        package: { id: 'free' },
+        progress: { mountainsCompleted: [1], animalsUnlocked: [1, 2] }
+      }
     ];
-    const pick = pairs[Math.floor(Math.random() * pairs.length)];
+
+    return currentUser ? [currentUser, ...sampleUsers] : sampleUsers;
+  },
+
+  // Admin: Get analytics
+  getAnalytics() {
+    const users = this.getAllUsers();
     return {
-      a: pick[0],
-      b: pick[1],
-      answer: pick[0] * pick[1],
-      questionText: pick[0] + ' × ' + pick[1] + ' = ?'
+      totalUsers: users.length,
+      freeUsers: users.filter(u => u.package?.id === 'free').length,
+      paidUsers: users.filter(u => u.package?.id !== 'free').length,
+      totalRevenue: users.filter(u => u.package?.id === 'semester').length * 99000 +
+                    users.filter(u => u.package?.id === 'monthly').length * 29000,
+      mountainCompletions: users.reduce((sum, u) => sum + (u.progress?.mountainsCompleted?.length || 0), 0),
+      animalUnlocks: users.reduce((sum, u) => sum + (u.progress?.animalsUnlocked?.length || 0), 0)
     };
   }
+};
 
-  // Admin demo session (clearly labeled demonstration-only)
-  function isAdminLoggedIn() {
-    try {
-      return localStorage.getItem(Data.STORAGE_KEYS.ADMIN_SESSION) === 'active';
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function adminLogin(email, password) {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPass = (password || '').trim();
-    if (cleanEmail === 'admin@latimojong.id' && cleanPass === 'demo1234') {
-      try {
-        localStorage.setItem(Data.STORAGE_KEYS.ADMIN_SESSION, 'active');
-      } catch (e) {}
-      return { ok: true };
-    }
-    return { ok: false, error: 'Gunakan akun demo: admin@latimojong.id / demo1234' };
-  }
-
-  function adminLogout() {
-    try {
-      localStorage.removeItem(Data.STORAGE_KEYS.ADMIN_SESSION);
-    } catch (e) {}
-  }
-
-  global.LatimojongAuth = {
-    getCurrentUserId: getCurrentUserId,
-    getCurrentUser: getCurrentUser,
-    loginByEmailOrId: loginByEmailOrId,
-    registerDemoUser: registerDemoUser,
-    logout: logout,
-    setGradePhase: setGradePhase,
-    activatePackageForCurrentUser: activatePackageForCurrentUser,
-    isMountainUnlocked: isMountainUnlocked,
-    getMountainProgress: getMountainProgress,
-    saveMountainProgress: saveMountainProgress,
-    generateVoucherCode: generateVoucherCode,
-    getUserLearningSummary: getUserLearningSummary,
-    createParentChallenge: createParentChallenge,
-    isAdminLoggedIn: isAdminLoggedIn,
-    adminLogin: adminLogin,
-    adminLogout: adminLogout
-  };
-})(window);
+// Export
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = AuthManager;
+}
