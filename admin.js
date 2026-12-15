@@ -1,320 +1,382 @@
-/**
- * Latimojong Academy — Admin Demo Dashboard Controller
- * Product & Package CRUD, Microblog Story CRUD, and Student Enrollment & Purchase Demo Log.
- */
-(function (global) {
-  'use strict';
+// Latimojong Board: Admin Dashboard
+// ponytail: localStorage only, demo CRUD, NOT production-ready
 
-  const Data = global.LatimojongData;
-  const Auth = global.LatimojongAuth;
+const AdminDashboard = {
+  STORAGE_KEYS: {
+    packages: 'admin_packages',
+    fieldNotes: 'admin_field_notes',
+    users: 'admin_users'
+  },
 
-  function initAdminPage() {
-    if (global.LatimojongMotion) {
-      global.LatimojongMotion.init('bg-motion-canvas');
+  init() {
+    if (!AuthManager.isAdminLoggedIn()) {
+      window.location.href = 'admin.html?action=login';
+      return;
     }
 
-    const loginView = document.getElementById('admin-login-view');
-    const dashView = document.getElementById('admin-dashboard-view');
+    this.renderStats();
+    this.renderUserTable();
+    this.renderPackageManager();
+    this.renderFieldNoteManager();
+  },
 
-    function syncAuthView() {
-      if (Auth.isAdminLoggedIn()) {
-        loginView.style.display = 'none';
-        dashView.style.display = 'block';
-        renderAdminWorkspace();
-      } else {
-        loginView.style.display = 'block';
-        dashView.style.display = 'none';
-      }
-    }
+  renderStats() {
+    const container = document.getElementById('admin-stats');
+    if (!container) return;
 
-    document.getElementById('admin-login-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const email = document.getElementById('admin-email').value;
-      const pass = document.getElementById('admin-password').value;
-      const errEl = document.getElementById('admin-login-error');
-      const res = Auth.adminLogin(email, pass);
-      if (!res.ok) {
-        errEl.textContent = res.error;
-        errEl.style.display = 'block';
-        return;
-      }
-      errEl.style.display = 'none';
-      syncAuthView();
-    });
+    const analytics = AuthManager.getAnalytics();
 
-    document.getElementById('admin-quick-fill').addEventListener('click', function () {
-      document.getElementById('admin-email').value = 'admin@latimojong.id';
-      document.getElementById('admin-password').value = 'demo1234';
-    });
-
-    document.getElementById('admin-logout-btn').addEventListener('click', function () {
-      Auth.adminLogout();
-      syncAuthView();
-    });
-
-    syncAuthView();
-  }
-
-  function renderAdminWorkspace() {
-    renderStats();
-    renderPackagesCRUD();
-    renderStoriesCRUD();
-    renderEnrollmentsAndLogs();
-  }
-
-  function renderStats() {
-    const users = Data.getUsers();
-    const pkgs = Data.getPackages();
-    const logs = Data.getPurchaseLogs();
-    const sponsors = Data.getSponsorInquiries();
-    const totalRevenue = logs.reduce(function (sum, l) { return sum + (Number(l.amount) || 0); }, 0);
-
-    document.getElementById('admin-stats-grid').innerHTML = `
-      <div class="bento-card">
-        <span class="pill pill-olive">Siswa Terdaftar (Demo)</span>
-        <div class="price-row" style="margin-top:0.4rem;">${users.length}</div>
-      </div>
-      <div class="bento-card">
-        <span class="pill pill-terra">Paket Belajar Aktif</span>
-        <div class="price-row" style="margin-top:0.4rem;">${pkgs.length}</div>
-      </div>
-      <div class="bento-card">
-        <span class="pill pill-success">Simulasi Transaksi</span>
-        <div class="price-row" style="margin-top:0.4rem;">${Data.formatIDR(totalRevenue)}</div>
-      </div>
-      <div class="bento-card">
-        <span class="pill pill-navy">Pengajuan B2G / CSR</span>
-        <div class="price-row" style="margin-top:0.4rem;">${sponsors.length}</div>
+    container.innerHTML = `
+      <div class="grid md:grid-cols-4 gap-6">
+        <div class="stat-card bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-xl p-6 shadow-lg">
+          <div class="text-3xl mb-2">👥</div>
+          <div class="text-4xl font-bold mb-1">${analytics.totalUsers}</div>
+          <div class="text-sm opacity-80">Total Pengguna</div>
+        </div>
+        
+        <div class="stat-card bg-gradient-to-br from-green-500 to-green-600 text-white rounded-xl p-6 shadow-lg">
+          <div class="text-3xl mb-2">💰</div>
+          <div class="text-4xl font-bold mb-1">Rp${(analytics.totalRevenue / 1000).toFixed(0)}K</div>
+          <div class="text-sm opacity-80">Total Pendapatan (Demo)</div>
+        </div>
+        
+        <div class="stat-card bg-gradient-to-br from-purple-500 to-purple-600 text-white rounded-xl p-6 shadow-lg">
+          <div class="text-3xl mb-2">🏔️</div>
+          <div class="text-4xl font-bold mb-1">${analytics.mountainCompletions}</div>
+          <div class="text-sm opacity-80">Gunung Diselesaikan</div>
+        </div>
+        
+        <div class="stat-card bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-xl p-6 shadow-lg">
+          <div class="text-3xl mb-2">🦎</div>
+          <div class="text-4xl font-bold mb-1">${analytics.animalUnlocks}</div>
+          <div class="text-sm opacity-80">Satwa Terbuka</div>
+        </div>
       </div>
     `;
-  }
+  },
 
-  // --- PACKAGES CRUD ---
-  function renderPackagesCRUD() {
-    const pkgs = Data.getPackages();
-    const tbody = document.getElementById('admin-pkg-tbody');
-    tbody.innerHTML = pkgs.map(function (p) {
-      return `
-        <tr>
-          <td><strong>${p.name}</strong><br><span style="font-size:0.78rem;color:var(--navy-muted);">${p.badge}</span></td>
-          <td>${p.priceLabel} <span style="font-size:0.8rem;color:var(--navy-muted);">${p.billingCycle}</span></td>
-          <td>${p.tier}</td>
-          <td>${(p.unlockedMountains || []).length} gunung</td>
-          <td>
-            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary btn-sm pkg-edit-btn" data-id="${p.id}">Edit</button>
-              <button type="button" class="btn btn-sm pkg-del-btn" data-id="${p.id}" style="background:#FDECEC;color:#841D1D;border:1px solid #E58C8C;">Hapus</button>
+  renderUserTable() {
+    const container = document.getElementById('user-table');
+    if (!container) return;
+
+    const users = AuthManager.getAllUsers();
+
+    container.innerHTML = `
+      <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+        <div class="px-6 py-4 bg-[#F6F1EB] border-b border-[#D3BBA3]">
+          <h3 class="text-xl font-bold text-[#0F1B36]">📊 Monitor Siswa & Progres</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead class="bg-[#F6F1EB]">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-[#0F1B36] uppercase">Nama</th>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-[#0F1B36] uppercase">Email</th>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-[#0F1B36] uppercase">Fase</th>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-[#0F1B36] uppercase">Paket</th>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-[#0F1B36] uppercase">Gunung</th>
+                <th class="px-6 py-3 text-left text-xs font-semibold text-[#0F1B36] uppercase">Satwa</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#D3BBA3]">
+              ${users.map(user => `
+                <tr class="hover:bg-[#F6F1EB] transition-colors">
+                  <td class="px-6 py-4 text-sm font-medium text-[#0F1B36]">${user.name}</td>
+                  <td class="px-6 py-4 text-sm text-[#8B865C]">${user.email}</td>
+                  <td class="px-6 py-4 text-sm text-[#8B865C]">Fase ${user.gradePhase}</td>
+                  <td class="px-6 py-4">
+                    <span class="inline-block px-2 py-1 rounded-full text-xs font-medium ${
+                      user.package?.id === 'free' ? 'bg-gray-200 text-gray-800' : 'bg-green-200 text-green-800'
+                    }">
+                      ${user.package?.id || 'Belum Aktif'}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 text-sm text-[#8B865C]">
+                    ${user.progress?.mountainsCompleted?.length || 0}/5
+                  </td>
+                  <td class="px-6 py-4 text-sm text-[#8B865C]">
+                    ${user.progress?.animalsUnlocked?.length || 0}/10
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  },
+
+  renderPackageManager() {
+    const container = document.getElementById('package-manager');
+    if (!container) return;
+
+    const packages = this.getPackages();
+
+    container.innerHTML = `
+      <div class="bg-white rounded-xl shadow-lg p-6">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-xl font-bold text-[#0F1B36]">📦 Kelola Paket Belajar</h3>
+          <button onclick="AdminDashboard.showPackageForm()" 
+                  class="bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-2 px-4 rounded-lg transition-colors">
+            + Tambah Paket
+          </button>
+        </div>
+        
+        <div class="grid md:grid-cols-2 gap-4">
+          ${packages.map(pkg => `
+            <div class="border-2 border-[#D3BBA3] rounded-xl p-4">
+              <div class="flex items-start justify-between mb-3">
+                <div>
+                  <h4 class="font-bold text-[#0F1B36]">${pkg.name}</h4>
+                  <p class="text-sm text-[#8B865C]">${pkg.priceLabel}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="AdminDashboard.editPackage('${pkg.id}')" 
+                          class="text-blue-500 hover:text-blue-700 text-sm">✏️</button>
+                  <button onclick="AdminDashboard.deletePackage('${pkg.id}')" 
+                          class="text-red-500 hover:text-red-700 text-sm">🗑️</button>
+                </div>
+              </div>
+              <p class="text-xs text-[#8B865C]">${pkg.features.length} fitur</p>
             </div>
-          </td>
-        </tr>
-      `;
-    }).join('');
+          `).join('')}
+        </div>
+      </div>
+    `;
+  },
 
-    tbody.querySelectorAll('.pkg-edit-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const pkg = Data.getPackages().find(function (x) { return x.id === btn.getAttribute('data-id'); });
-        if (!pkg) return;
-        document.getElementById('pkg-edit-id').value = pkg.id;
-        document.getElementById('pkg-name').value = pkg.name;
-        document.getElementById('pkg-badge').value = pkg.badge;
-        document.getElementById('pkg-price-label').value = pkg.priceLabel;
-        document.getElementById('pkg-price-val').value = pkg.priceValue;
-        document.getElementById('pkg-cycle').value = pkg.billingCycle;
-        document.getElementById('pkg-tier').value = pkg.tier;
-        document.getElementById('pkg-desc').value = pkg.description;
-        document.getElementById('pkg-form-title').textContent = 'Edit Paket: ' + pkg.name;
-      });
-    });
+  renderFieldNoteManager() {
+    const container = document.getElementById('fieldnote-manager');
+    if (!container) return;
 
-    tbody.querySelectorAll('.pkg-del-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const id = btn.getAttribute('data-id');
-        const next = Data.getPackages().filter(function (x) { return x.id !== id; });
-        Data.savePackages(next);
-        renderAdminWorkspace();
-      });
-    });
+    const notes = this.getFieldNotes();
 
-    const pkgForm = document.getElementById('admin-pkg-form');
-    if (!pkgForm.dataset.bound) {
-      pkgForm.dataset.bound = '1';
-      pkgForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        const editId = document.getElementById('pkg-edit-id').value;
-        const tier = document.getElementById('pkg-tier').value;
-        const unlocked = tier === 'free'
-          ? ['bulusaraung']
-          : ['bulusaraung', 'bawakaraeng', 'lompobattang', 'nona', 'latimojong'];
-
-        const pkgsList = Data.getPackages();
-        const payload = {
-          id: editId || ('pkg-' + Date.now()),
-          name: document.getElementById('pkg-name').value.trim(),
-          badge: document.getElementById('pkg-badge').value.trim() || 'PAKET BARU',
-          priceLabel: document.getElementById('pkg-price-label').value.trim(),
-          priceValue: Number(document.getElementById('pkg-price-val').value) || 0,
-          billingCycle: document.getElementById('pkg-cycle').value.trim() || '/ semester',
-          tier: tier,
-          unlockedMountains: unlocked,
-          highlight: tier === 'paid',
-          description: document.getElementById('pkg-desc').value.trim(),
-          features: [
-            tier === 'free' ? 'Akses Sub-Course 1 Bulusaraung' : 'Akses penuh 5 Sub-Course Gunung Sulawesi Selatan',
-            'Kurikulum Merdeka IPAS & P5 (Fase A, B, C)'
-          ],
-          ctaText: tier === 'free' ? 'Klaim Gratis' : 'Pilih Paket Ini'
-        };
-
-        const idx = pkgsList.findIndex(function (x) { return x.id === payload.id; });
-        if (idx !== -1) {
-          payload.features = pkgsList[idx].features || payload.features;
-          payload.ctaText = pkgsList[idx].ctaText || payload.ctaText;
-          pkgsList[idx] = payload;
-        } else {
-          pkgsList.push(payload);
-        }
-        Data.savePackages(pkgsList);
-        pkgForm.reset();
-        document.getElementById('pkg-edit-id').value = '';
-        document.getElementById('pkg-form-title').textContent = 'Tambah Paket Baru';
-        renderAdminWorkspace();
-      });
-
-      document.getElementById('pkg-reset-default-btn').addEventListener('click', function () {
-        Data.resetPackages();
-        pkgForm.reset();
-        document.getElementById('pkg-edit-id').value = '';
-        renderAdminWorkspace();
-      });
-    }
-  }
-
-  // --- STORIES / MICROBLOG CRUD ---
-  function renderStoriesCRUD() {
-    const stories = Data.getStories();
-    const tbody = document.getElementById('admin-story-tbody');
-    tbody.innerHTML = stories.map(function (st) {
-      return `
-        <tr>
-          <td><strong>${st.title}</strong></td>
-          <td>${st.category}</td>
-          <td>${st.readTime || '2 menit'}</td>
-          <td>
-            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary btn-sm story-edit-btn" data-id="${st.id}">Edit</button>
-              <button type="button" class="btn btn-sm story-del-btn" data-id="${st.id}" style="background:#FDECEC;color:#841D1D;border:1px solid #E58C8C;">Hapus</button>
+    container.innerHTML = `
+      <div class="bg-white rounded-xl shadow-lg p-6">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-xl font-bold text-[#0F1B36]">📔 Kelola Cerita Satwa</h3>
+          <button onclick="AdminDashboard.showFieldNoteForm()" 
+                  class="bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-2 px-4 rounded-lg transition-colors">
+            + Tambah Cerita
+          </button>
+        </div>
+        
+        <div class="space-y-4">
+          ${notes.map(note => `
+            <div class="border-2 border-[#D3BBA3] rounded-xl p-4">
+              <div class="flex items-start justify-between">
+                <div class="flex-1">
+                  <h4 class="font-bold text-[#0F1B36] mb-1">${note.title}</h4>
+                  <p class="text-sm text-[#8B865C] mb-2">${note.summary}</p>
+                  <div class="text-xs text-[#8B865C]">${new Date(note.date).toLocaleDateString('id-ID')}</div>
+                </div>
+                <div class="flex gap-2 ml-4">
+                  <button onclick="AdminDashboard.editFieldNote(${note.id})" 
+                          class="text-blue-500 hover:text-blue-700">✏️</button>
+                  <button onclick="AdminDashboard.deleteFieldNote(${note.id})" 
+                          class="text-red-500 hover:text-red-700">🗑️</button>
+                </div>
+              </div>
             </div>
-          </td>
-        </tr>
-      `;
-    }).join('');
+          `).join('')}
+        </div>
+      </div>
+    `;
+  },
 
-    tbody.querySelectorAll('.story-edit-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const st = Data.getStories().find(function (x) { return x.id === btn.getAttribute('data-id'); });
-        if (!st) return;
-        document.getElementById('story-edit-id').value = st.id;
-        document.getElementById('story-title').value = st.title;
-        document.getElementById('story-cat').value = st.category;
-        document.getElementById('story-excerpt').value = st.excerpt;
-        document.getElementById('story-body').value = st.body;
-        document.getElementById('story-takeaway').value = st.takeaway;
-        document.getElementById('story-form-title').textContent = 'Edit Cerita: ' + st.title;
-      });
+  getPackages() {
+    const stored = localStorage.getItem(this.STORAGE_KEYS.packages);
+    return stored ? JSON.parse(stored) : PACKAGES;
+  },
+
+  getFieldNotes() {
+    const stored = localStorage.getItem(this.STORAGE_KEYS.fieldNotes);
+    return stored ? JSON.parse(stored) : FIELD_NOTES;
+  },
+
+  showPackageForm(packageId = null) {
+    const pkg = packageId ? this.getPackages().find(p => p.id === packageId) : null;
+    
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto';
+    modal.innerHTML = `
+      <div class="bg-[#F6F1EB] rounded-2xl max-w-2xl w-full p-8 my-8">
+        <h3 class="text-2xl font-bold text-[#0F1B36] mb-6">
+          ${pkg ? 'Edit Paket' : 'Tambah Paket Baru'}
+        </h3>
+        
+        <form id="package-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-[#0F1B36] mb-2">Nama Paket</label>
+            <input type="text" name="name" value="${pkg?.name || ''}" required
+                   class="w-full px-4 py-2 rounded-lg border-2 border-[#D3BBA3] focus:border-[#D87355] focus:outline-none">
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-[#0F1B36] mb-2">Harga (Rp)</label>
+            <input type="number" name="price" value="${pkg?.price || 0}" required
+                   class="w-full px-4 py-2 rounded-lg border-2 border-[#D3BBA3] focus:border-[#D87355] focus:outline-none">
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-[#0F1B36] mb-2">Durasi</label>
+            <input type="text" name="duration" value="${pkg?.duration || ''}" required
+                   class="w-full px-4 py-2 rounded-lg border-2 border-[#D3BBA3] focus:border-[#D87355] focus:outline-none">
+          </div>
+          
+          <div class="flex gap-3">
+            <button type="button" onclick="this.closest('.fixed').remove()" 
+                    class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              Batal
+            </button>
+            <button type="submit" 
+                    class="flex-1 bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              ${pkg ? 'Update' : 'Simpan'}
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    document.getElementById('package-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const newPackage = {
+        id: pkg?.id || 'custom_' + Date.now(),
+        name: formData.get('name'),
+        price: parseInt(formData.get('price')),
+        priceLabel: 'Rp' + parseInt(formData.get('price')).toLocaleString('id-ID'),
+        duration: formData.get('duration'),
+        features: pkg?.features || [],
+        cta: 'Beli Sekarang',
+        popular: false
+      };
+      
+      this.savePackage(newPackage);
+      modal.remove();
+      this.renderPackageManager();
     });
+  },
 
-    tbody.querySelectorAll('.story-del-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const id = btn.getAttribute('data-id');
-        Data.saveStories(Data.getStories().filter(function (x) { return x.id !== id; }));
-        renderAdminWorkspace();
-      });
+  showFieldNoteForm(noteId = null) {
+    const note = noteId ? this.getFieldNotes().find(n => n.id === noteId) : null;
+    
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto';
+    modal.innerHTML = `
+      <div class="bg-[#F6F1EB] rounded-2xl max-w-2xl w-full p-8 my-8">
+        <h3 class="text-2xl font-bold text-[#0F1B36] mb-6">
+          ${note ? 'Edit Cerita' : 'Tambah Cerita Baru'}
+        </h3>
+        
+        <form id="note-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-[#0F1B36] mb-2">Judul</label>
+            <input type="text" name="title" value="${note?.title || ''}" required
+                   class="w-full px-4 py-2 rounded-lg border-2 border-[#D3BBA3] focus:border-[#D87355] focus:outline-none">
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-[#0F1B36] mb-2">Ringkasan</label>
+            <textarea name="summary" rows="2" required
+                      class="w-full px-4 py-2 rounded-lg border-2 border-[#D3BBA3] focus:border-[#D87355] focus:outline-none">${note?.summary || ''}</textarea>
+          </div>
+          
+          <div>
+            <label class="block text-sm font-medium text-[#0F1B36] mb-2">Konten Lengkap</label>
+            <textarea name="content" rows="6" required
+                      class="w-full px-4 py-2 rounded-lg border-2 border-[#D3BBA3] focus:border-[#D87355] focus:outline-none">${note?.content || ''}</textarea>
+          </div>
+          
+          <div class="flex gap-3">
+            <button type="button" onclick="this.closest('.fixed').remove()" 
+                    class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              Batal
+            </button>
+            <button type="submit" 
+                    class="flex-1 bg-[#D87355] hover:bg-[#C86345] text-white font-semibold py-3 px-6 rounded-xl transition-colors">
+              ${note ? 'Update' : 'Simpan'}
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    document.getElementById('note-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const newNote = {
+        id: note?.id || Date.now(),
+        title: formData.get('title'),
+        summary: formData.get('summary'),
+        content: formData.get('content'),
+        date: note?.date || new Date().toISOString(),
+        author: 'Admin',
+        image: note?.image || 'default'
+      };
+      
+      this.saveFieldNote(newNote);
+      modal.remove();
+      this.renderFieldNoteManager();
     });
+  },
 
-    const storyForm = document.getElementById('admin-story-form');
-    if (!storyForm.dataset.bound) {
-      storyForm.dataset.bound = '1';
-      storyForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        const editId = document.getElementById('story-edit-id').value;
-        const list = Data.getStories();
-        const payload = {
-          id: editId || ('story-' + Date.now()),
-          mountainId: 'bulusaraung',
-          category: document.getElementById('story-cat').value.trim() || 'Konservasi Sulsel',
-          readTime: '2 menit baca',
-          title: document.getElementById('story-title').value.trim(),
-          excerpt: document.getElementById('story-excerpt').value.trim(),
-          body: document.getElementById('story-body').value.trim(),
-          takeaway: document.getElementById('story-takeaway').value.trim() || 'Aku Tahu! Hutan lestari menjaga satwa endemik kita.'
-        };
-        const idx = list.findIndex(function (x) { return x.id === payload.id; });
-        if (idx !== -1) list[idx] = payload;
-        else list.unshift(payload);
-        Data.saveStories(list);
-        storyForm.reset();
-        document.getElementById('story-edit-id').value = '';
-        document.getElementById('story-form-title').textContent = 'Tambah Cerita Satwa / Gunung Baru';
-        renderAdminWorkspace();
-      });
-
-      document.getElementById('story-reset-default-btn').addEventListener('click', function () {
-        Data.resetStories();
-        storyForm.reset();
-        document.getElementById('story-edit-id').value = '';
-        renderAdminWorkspace();
-      });
-    }
-  }
-
-  // --- STUDENT ENROLLMENT & PURCHASE DEMO LOG ---
-  function renderEnrollmentsAndLogs() {
-    const users = Data.getUsers();
-    const pkgs = Data.getPackages();
-    const stuTbody = document.getElementById('admin-students-tbody');
-
-    stuTbody.innerHTML = users.map(function (u) {
-      const summary = Auth.getUserLearningSummary(u);
-      const pkg = pkgs.find(function (p) { return p.id === u.activePackageId; });
-      const pkgName = pkg ? pkg.name : (u.activePackageId || 'Belum pilih paket');
-      const voucherText = summary.vouchers.map(function (v) { return v.code; }).join(', ') || '-';
-      return `
-        <tr>
-          <td><strong>${u.name}</strong><br><span style="font-size:0.78rem;color:var(--navy-muted);">${u.email}</span></td>
-          <td>${Data.GRADE_PHASES[u.gradePhase || 'A'].short}<br><span style="font-size:0.78rem;color:var(--navy-muted);">${u.schoolName || '-'}</span></td>
-          <td>${pkgName}</td>
-          <td><strong>${summary.overallPercent}%</strong> IPAS/P5<br><span style="font-size:0.78rem;">Gunung: ${summary.completedMountains}/5 • Satwa: ${summary.discoveredAnimals}/10</span></td>
-          <td><code>${voucherText}</code></td>
-        </tr>
-      `;
-    }).join('');
-
-    const logs = Data.getPurchaseLogs();
-    const logTbody = document.getElementById('admin-logs-tbody');
-    logTbody.innerHTML = logs.map(function (l) {
-      return `
-        <tr>
-          <td>${new Date(l.timestamp).toLocaleString('id-ID')}</td>
-          <td><strong>${l.userName}</strong><br><span style="font-size:0.78rem;color:var(--navy-muted);">${l.userEmail}</span></td>
-          <td>${l.packageName}</td>
-          <td>${Data.formatIDR(l.amount)}</td>
-          <td>${l.method}</td>
-        </tr>
-      `;
-    }).join('');
-
-    const sponsors = Data.getSponsorInquiries();
-    const spEl = document.getElementById('admin-sponsors-list');
-    if (!sponsors.length) {
-      spEl.innerHTML = '<p style="margin:0;color:var(--navy-muted);font-size:0.9rem;">Belum ada pengajuan B2G/CSR baru. Ajukan melalui tombol kemitraan di Beranda untuk melihat log di sini.</p>';
+  savePackage(pkg) {
+    const packages = this.getPackages();
+    const index = packages.findIndex(p => p.id === pkg.id);
+    
+    if (index >= 0) {
+      packages[index] = pkg;
     } else {
-      spEl.innerHTML = '<ul style="margin:0;padding-left:1.2rem;">' + sponsors.map(function (s) {
-        return `<li><strong>${s.org}</strong> — ${s.route} (${s.email})</li>`;
-      }).join('') + '</ul>';
+      packages.push(pkg);
     }
-  }
+    
+    localStorage.setItem(this.STORAGE_KEYS.packages, JSON.stringify(packages));
+  },
 
-  global.LatimojongAdmin = {
-    init: initAdminPage
-  };
-})(window);
+  saveFieldNote(note) {
+    const notes = this.getFieldNotes();
+    const index = notes.findIndex(n => n.id === note.id);
+    
+    if (index >= 0) {
+      notes[index] = note;
+    } else {
+      notes.push(note);
+    }
+    
+    localStorage.setItem(this.STORAGE_KEYS.fieldNotes, JSON.stringify(notes));
+  },
+
+  editPackage(packageId) {
+    this.showPackageForm(packageId);
+  },
+
+  editFieldNote(noteId) {
+    this.showFieldNoteForm(noteId);
+  },
+
+  deletePackage(packageId) {
+    if (!confirm('Hapus paket ini?')) return;
+    
+    const packages = this.getPackages().filter(p => p.id !== packageId);
+    localStorage.setItem(this.STORAGE_KEYS.packages, JSON.stringify(packages));
+    this.renderPackageManager();
+  },
+
+  deleteFieldNote(noteId) {
+    if (!confirm('Hapus cerita ini?')) return;
+    
+    const notes = this.getFieldNotes().filter(n => n.id !== noteId);
+    localStorage.setItem(this.STORAGE_KEYS.fieldNotes, JSON.stringify(notes));
+    this.renderFieldNoteManager();
+  }
+};
+
+// Export
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = AdminDashboard;
+}

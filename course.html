@@ -3,134 +3,173 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dasbor Ekspedisi 5 Gunung — Latimojong Academy</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta name="description" content="Workspace ekspedisi digital Latimojong Board - 5 gunung, 10 satwa endemik">
+  <title>Ekspedisi - Latimojong Board</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <canvas id="bg-motion-canvas" aria-hidden="true"></canvas>
-
-  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
-  <div class="page-shell">
-    <header class="site-header">
-      <div class="container header-inner">
-        <a href="index.html" class="brand-logo">
-          <span class="brand-mark">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M3 19L9.5 7L14 14L17 9.5L21 19H3Z" fill="#545033"/>
-              <circle cx="17.5" cy="5.5" r="2.2" fill="#D87355"/>
-            </svg>
-          </span>
-          <span>Latimojong</span>
-        </a>
-        <nav class="nav-links" aria-label="Navigasi Course">
-          <a href="index.html">Beranda</a>
-          <a href="login.html">Ganti / Kelola Paket</a>
-          <a href="admin.html">Admin Demo</a>
-        </nav>
-        <div class="header-actions">
-          <button type="button" id="projector-toggle-btn" class="btn btn-secondary btn-sm">Mode Proyektor Kelas</button>
-          <button type="button" id="course-logout-btn" class="btn btn-secondary btn-sm">Keluar</button>
-        </div>
-      </div>
-    </header>
-
-    <main id="main-content" class="course-shell">
-      <div class="container">
-        <!-- Protected: Not Logged In -->
-        <section id="course-unauth-state" class="bento-card" style="display:none;max-width:620px;margin:2rem auto;text-align:center;">
-          <span class="pill pill-terra">Akses Terlindung • Masuk Akun Siswa</span>
-          <h1 style="margin:0.8rem 0 0.45rem;">Masuk Sebelum Memulai Ekspedisi</h1>
-          <p style="color:var(--navy-muted);margin-bottom:1.25rem;">Untuk menyimpan progres bahasa daerah, paspor satwa endemik, dan voucher O2O kamu, silakan masuk atau daftar cepat akun demo terlebih dahulu.</p>
-          <a href="login.html" class="btn btn-primary">Masuk / Daftar Gratis Sekarang</a>
-        </section>
-
-        <!-- Protected: Logged In Without Package -->
-        <section id="course-nopkg-state" class="bento-card" style="display:none;max-width:680px;margin:2rem auto;text-align:center;">
-          <span class="pill pill-olive">Langkah 2 • Aktivasi Paket Belajar</span>
-          <h1 style="margin:0.8rem 0 0.45rem;">Pilih Paket Sebelum Memasuki Kelas</h1>
-          <p style="color:var(--navy-muted);margin-bottom:1.25rem;">Aktifkan Paket Pemula Gratis untuk langsung mencoba Sub-Course 1 Gunung Bulusaraung, atau pilih Paket 5 Gunung Sulsel.</p>
-          <div style="display:flex;gap:0.85rem;justify-content:center;flex-wrap:wrap;">
-            <button type="button" id="quick-claim-free-btn" class="btn btn-primary">Aktifkan Paket Gratis Bulusaraung</button>
-            <a href="login.html" class="btn btn-secondary">Lihat Semua Pilihan Paket</a>
-          </div>
-        </section>
-
-        <!-- Active Learning Dashboard -->
-        <div id="course-main-workspace" style="display:none;">
-          <!-- Student Topbar -->
-          <section class="student-topbar" aria-label="Status Siswa">
-            <div style="flex:1 1 320px;">
-              <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
-                <strong id="student-name-badge" style="font-family:var(--font-display);font-size:1.25rem;">Siswa</strong>
-                <span id="passport-counter-badge" class="pill pill-success">Paspor Satwa: 0/10</span>
-              </div>
-              <p id="student-school-meta" style="margin:0.2rem 0 0;font-size:0.86rem;color:var(--navy-muted);"></p>
-              <div class="expedition-progress-track" aria-hidden="true">
-                <div id="expedition-progress-fill" class="expedition-progress-fill" style="width:0%;"></div>
-              </div>
-            </div>
-
-            <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-              <label for="course-phase-select" class="sr-only">Pilih Fase Kelas</label>
-              <select id="course-phase-select" class="form-control" style="width:auto;padding:0.48rem 0.75rem;font-size:0.88rem;font-weight:600;">
-                <option value="A">Fase A (Kelas 1–2 SD)</option>
-                <option value="B">Fase B (Kelas 3–4 SD)</option>
-                <option value="C">Fase C (Kelas 5–6 SD)</option>
-              </select>
-              <button type="button" id="open-passport-btn" class="btn btn-olive btn-sm">Paspor 10 Satwa &amp; Rapor</button>
-              <button type="button" id="course-upgrade-btn" class="btn btn-primary btn-sm" style="display:none;">Buka Gunung 2–5</button>
-            </div>
-          </section>
-
-          <!-- 5-Mountain Expedition Map Hub -->
-          <section aria-label="Peta Ekspedisi 5 Gunung">
-            <h1 style="font-size:1.35rem;margin-bottom:0.75rem;">Peta Progres Ekspedisi 5 Gunung Sulawesi Selatan</h1>
-            <div id="expedition-hub" class="expedition-hub"></div>
-          </section>
-
-          <!-- 4-Stage Linear Interactive Lesson Player -->
-          <section class="bento-card" aria-label="Pemutar Modul Pembelajaran">
-            <div style="margin-bottom:1.15rem;">
-              <h2 id="active-mountain-title" style="margin-bottom:0.25rem;font-size:1.5rem;">Sub-Course</h2>
-              <p id="active-mountain-meta" style="margin:0;color:var(--navy-muted);font-size:0.92rem;"></p>
-            </div>
-
-            <div id="stage-stepper" class="stage-stepper" role="tablist" aria-label="Tahapan Sub-Course"></div>
-            <div id="stage-content-host"></div>
-          </section>
-        </div>
-      </div>
-    </main>
-  </div>
-
-  <!-- Parent Gate & Upgrade Modal -->
-  <div id="course-parent-modal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-dialog">
-      <button type="button" class="modal-close" data-close-course-modal="course-parent-modal" aria-label="Tutup">&times;</button>
-      <div id="course-parent-modal-body"></div>
-    </div>
-  </div>
-
-  <!-- Passport & IPAS/P5 Report Modal -->
-  <div id="course-passport-modal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-dialog" style="width:min(780px,96vw);">
-      <button type="button" class="modal-close" data-close-course-modal="course-passport-modal" aria-label="Tutup">&times;</button>
-      <div id="course-passport-body"></div>
-    </div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" defer></script>
-  <script src="js/data.js" defer></script>
-  <script src="js/auth.js" defer></script>
-  <script src="js/motion.js" defer></script>
-  <script src="js/app.js" defer></script>
-  <script src="js/course.js" defer></script>
+  
   <script>
-    window.addEventListener('DOMContentLoaded', function () {
-      if (window.LatimojongCourse) window.LatimojongCourse.init();
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#F6F1EB',
+            beige: '#D3BBA3',
+            olive: '#8B865C',
+            terracotta: '#D87355',
+            navy: '#0F1B36'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-cream min-h-screen flex flex-col">
+  
+  <!-- Navigation -->
+  <nav class="bg-cream/95 backdrop-blur-sm border-b border-beige sticky top-0 z-40">
+    <div class="container mx-auto px-4 py-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">🏔️</span>
+          <div>
+            <h1 class="text-xl font-bold text-navy">Latimojong Board</h1>
+            <p class="text-xs text-olive">Ekspedisi Digital</p>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+          <div id="user-info" class="hidden md:flex items-center gap-2 text-sm text-navy"></div>
+          <button onclick="CourseApp.logout()" 
+                  class="bg-terracotta hover:bg-[#C86345] text-white font-semibold py-2 px-4 rounded-xl transition-colors text-sm">
+            Keluar
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1 py-8 px-4">
+    <div class="container mx-auto max-w-7xl">
+      
+      <!-- Progress Bar -->
+      <div id="progress-bar" class="mb-6"></div>
+
+      <!-- Mountain List Sidebar + Content -->
+      <div class="grid lg:grid-cols-[280px_1fr] gap-6">
+        
+        <!-- Mountain List -->
+        <aside class="lg:sticky lg:top-24 space-y-4" id="mountain-list">
+          <!-- Rendered by JS -->
+        </aside>
+
+        <!-- Mountain Details -->
+        <div class="space-y-8">
+          
+          <!-- Mountain Header -->
+          <div id="mountain-details">
+            <!-- Rendered by JS -->
+          </div>
+
+          <!-- Challenges Section -->
+          <section id="challenges-section" class="bg-white rounded-2xl p-6 shadow-lg">
+            <!-- Rendered by JS -->
+          </section>
+
+          <!-- Animals Section -->
+          <section id="animals-section" class="bg-white rounded-2xl p-6 shadow-lg">
+            <!-- Rendered by JS -->
+          </section>
+
+          <!-- Language Quest Section -->
+          <section id="language-section" class="bg-white rounded-2xl p-6 shadow-lg">
+            <!-- Rendered by JS -->
+          </section>
+
+          <!-- Passport Section -->
+          <section id="passport-section" class="bg-white rounded-2xl p-6 shadow-lg">
+            <!-- Rendered by JS -->
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-gradient-to-br from-navy to-[#1a2947] text-white py-6">
+    <div class="container mx-auto px-4 text-center text-sm opacity-70">
+      <p>&copy; 2026 Latimojong Board. Ekspedisi Digital untuk Kurikulum Merdeka IPAS & P5.</p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/course.js"></script>
+  <script>
+    // Course App - Protected Route
+    const CourseApp = {
+      init() {
+        const user = AuthManager.getCurrentUser();
+        if (!user) {
+          window.location.href = 'login.html';
+          return;
+        }
+
+        if (!AuthManager.hasActivePackage()) {
+          window.location.href = 'login.html';
+          return;
+        }
+
+        this.renderUserInfo();
+        CourseEngine.init();
+      },
+
+      renderUserInfo() {
+        const user = AuthManager.getCurrentUser();
+        const container = document.getElementById('user-info');
+        if (!container || !user) return;
+
+        const pkgNames = {
+          'free': 'Gratis (Bulusaraung)',
+          'semester': 'Semester Pass',
+          'monthly': 'Bulanan',
+          'school': 'Sekolah BOS',
+          'csr': 'CSR Sponsor'
+        };
+
+        container.innerHTML = `
+          <span>👋 ${user.name}</span>
+          <span class="px-2 py-1 bg-white/20 rounded-lg text-xs">${pkgNames[user.package?.id] || 'Aktif'}</span>
+          <span class="px-2 py-1 bg-white/20 rounded-lg text-xs">Fase ${user.gradePhase}</span>
+        `;
+      },
+
+      logout() {
+        AuthManager.logout();
+        window.location.href = 'index.html';
+      }
+    };
+
+    // Initialize
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => CourseApp.init());
+    } else {
+      CourseApp.init();
+    }
+
+    // Show loader on page load
+    window.addEventListener('load', () => {
+      const user = AuthManager.getCurrentUser();
+      if (user && AuthManager.hasActivePackage()) {
+        MotionEngine.showMountainLoader(3478);
+        setTimeout(() => MotionEngine.hideMountainLoader(), 2500);
+      }
     });
   </script>
 </body>

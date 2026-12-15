@@ -1,487 +1,311 @@
-/**
- * Latimojong Academy — Landing Page Controller & Shared UI Helpers (UI/UX Pro Max)
- */
-(function (global) {
-  'use strict';
+// Latimojong Board: Landing Page Logic
+// ponytail: Vanilla JS, no framework
 
-  const Data = global.LatimojongData;
-  const Auth = global.LatimojongAuth;
-  let lastFocusedEl = null;
+const LandingApp = {
+  init() {
+    this.renderHero();
+    this.renderPackages();
+    this.renderFieldNotes();
+    this.renderTestimonials();
+    this.initThreeScene();
+    this.initSmoothScroll();
+  },
 
-  // Shared Speech + Gentle Audio Fallback
-  function speakIndigenousSentence(text, statusEl) {
-    if (statusEl) {
-      statusEl.textContent = 'Memutar pelafalan...';
-    }
-    if ('speechSynthesis' in global && typeof global.SpeechSynthesisUtterance !== 'undefined') {
-      try {
-        global.speechSynthesis.cancel();
-        const utter = new global.SpeechSynthesisUtterance(text);
-        utter.lang = 'id-ID';
-        utter.rate = 0.86;
-        utter.pitch = 1.05;
-        utter.onend = function () {
-          if (statusEl) statusEl.textContent = 'Selesai diputar — yuk ucapkan bersama!';
-        };
-        utter.onerror = function () {
-          playFriendlyChime();
-          if (statusEl) statusEl.textContent = 'Simulasi audio aktif — ikuti irama kata di atas!';
-        };
-        global.speechSynthesis.speak(utter);
-        return;
-      } catch (e) {
-        // Fall through to Web Audio chime
-      }
-    }
-    playFriendlyChime();
-    if (statusEl) statusEl.textContent = 'Simulasi audio aktif — ucapkan dengan lantang!';
-  }
+  renderHero() {
+    const container = document.getElementById('hero-section');
+    if (!container) return;
 
-  function playFriendlyChime() {
-    try {
-      const AudioCtx = global.AudioContext || global.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const notes = [523.25, 659.25, 783.99];
-      notes.forEach(function (freq, i) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.25);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + i * 0.12);
-        osc.stop(ctx.currentTime + i * 0.12 + 0.26);
-      });
-    } catch (e) {
-      // Ignore audio errors
-    }
-  }
+    // Interactive 5-mountain preview
+    const mountainPreview = MOUNTAINS.slice(0, 5).map((m, idx) => `
+      <div class="mountain-preview-card group cursor-pointer transform hover:scale-105 transition-transform"
+           onmouseenter="LandingApp.showMountainTooltip(${m.id}, event)"
+           onmouseleave="LandingApp.hideTooltip()">
+        <div class="text-3xl mb-2">${idx === 4 ? '🏔️' : '⛰️'}</div>
+        <div class="text-sm font-semibold text-[#0F1B36]">${m.elevation}m</div>
+      </div>
+    `).join('');
 
-  function initMobileNav() {
-    const btn = document.getElementById('mobile-menu-btn');
-    const nav = document.getElementById('primary-nav');
-    if (btn && nav) {
-      btn.addEventListener('click', function () {
-        const open = nav.classList.toggle('is-open');
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      nav.querySelectorAll('a').forEach(function (link) {
-        link.addEventListener('click', function () {
-          nav.classList.remove('is-open');
-          btn.setAttribute('aria-expanded', 'false');
-        });
-      });
-    }
-  }
-
-  function initScrollReveal() {
-    const prefersReduced =
-      global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !('IntersectionObserver' in global)) return;
-
-    const cards = document.querySelectorAll('.bento-card, .mountain-card, .package-card, .story-card');
-    const obs = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.remove('is-pending');
-          obs.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.08 });
-
-    cards.forEach(function (card, idx) {
-      card.classList.add('reveal-card');
-      // Only animate below-the-fold cards gently
-      if (card.getBoundingClientRect().top > global.innerHeight * 0.9) {
-        card.style.transitionDelay = ((idx % 4) * 50) + 'ms';
-        card.classList.add('is-pending');
-        obs.observe(card);
-      }
-    });
-  }
-
-  function openAccessibleModal(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    lastFocusedEl = document.activeElement;
-    el.classList.add('is-open');
-    const focusable = el.querySelector('input, select, button.btn-primary, button.modal-close');
-    if (focusable) {
-      global.setTimeout(function () { focusable.focus(); }, 20);
-    }
-  }
-
-  function closeAccessibleModal(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.classList.remove('is-open');
-    if (lastFocusedEl && typeof lastFocusedEl.focus === 'function') {
-      lastFocusedEl.focus();
-      lastFocusedEl = null;
-    }
-  }
-
-  function bindModalEvents() {
-    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        closeAccessibleModal(btn.getAttribute('data-close-modal'));
-      });
-    });
-
-    document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) {
-      backdrop.addEventListener('click', function (ev) {
-        if (ev.target === backdrop) {
-          closeAccessibleModal(backdrop.id);
-        }
-      });
-    });
-
-    document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') {
-        document.querySelectorAll('.modal-backdrop.is-open').forEach(function (m) {
-          closeAccessibleModal(m.id);
-        });
-      }
-    });
-  }
-
-  function initLandingPage() {
-    initMobileNav();
-    bindModalEvents();
-    if (global.LatimojongMotion) {
-      global.LatimojongMotion.init('bg-motion-canvas');
-    }
-
-    const headerCta = document.getElementById('header-primary-cta');
-    const currentUser = Auth.getCurrentUser();
-    if (headerCta && currentUser) {
-      headerCta.textContent = currentUser.activePackageId
-        ? 'Masuk Kelas (' + currentUser.name.split(' ')[0] + ')'
-        : 'Pilih Paket (' + currentUser.name.split(' ')[0] + ')';
-      headerCta.href = currentUser.activePackageId ? 'course.html' : 'login.html';
-    }
-
-    // --- Hero Interactive Course & Endemic Fauna Preview ---
-    let previewMountainId = 'latimojong';
-    let previewAnimalIdx = 0;
-    let previewHotspotIdx = 0;
-
-    function renderHeroPreview() {
-      const m = Data.getMountainById(previewMountainId);
-      const tabsEl = document.getElementById('hero-elev-tabs');
-      const bodyEl = document.getElementById('hero-preview-body');
-      if (!tabsEl || !bodyEl) return;
-
-      tabsEl.innerHTML = Data.MOUNTAINS.map(function (mt) {
-        const active = mt.id === previewMountainId;
-        const barH = Math.max(12, Math.round((mt.elevationNum / 3478) * 34));
-        return `<button type="button" class="elev-tab ${active ? 'is-active' : ''}" role="tab" aria-selected="${active ? 'true' : 'false'}" data-mt-id="${mt.id}">
-          <span class="elev-bar-meter" style="height:${barH}px;" aria-hidden="true"></span>
-          <span>${mt.order}. ${mt.name.replace('Gunung ', '').split(' ')[0]}</span>
-          <span style="font-size:0.68rem;opacity:0.85">${mt.elevation}</span>
-        </button>`;
-      }).join('');
-
-      tabsEl.querySelectorAll('.elev-tab').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          previewMountainId = btn.getAttribute('data-mt-id');
-          previewAnimalIdx = 0;
-          previewHotspotIdx = 0;
-          renderHeroPreview();
-        });
-      });
-
-      const animal = m.animals[previewAnimalIdx] || m.animals[0];
-      const hotspot = animal.hotspots[previewHotspotIdx] || animal.hotspots[0];
-
-      bodyEl.innerHTML = `
-        <div class="preview-svg-wrap" id="hero-svg-container">
-          ${Data.renderAnimalSVG(animal.id, animal.hotspots, [hotspot.id], hotspot.id)}
-          <div style="display:flex;gap:0.45rem;margin-top:0.65rem;flex-wrap:wrap;">
-            ${m.animals.map(function (a, idx) {
-              return `<button type="button" class="btn btn-sm ${idx === previewAnimalIdx ? 'btn-olive' : 'btn-secondary'}" data-animal-idx="${idx}">${a.name}</button>`;
-            }).join('')}
+    container.innerHTML = `
+      <div class="relative overflow-hidden" id="hero-container">
+        <div class="container mx-auto px-4 py-16 relative z-10">
+          <div class="grid lg:grid-cols-2 gap-12 items-center">
+            <div>
+              <h1 class="text-5xl lg:text-6xl font-bold text-[#0F1B36] mb-6 leading-tight">
+                Jejak Alam & Tradisi<br/>
+                <span class="text-[#D87355]">Sulawesi Selatan</span>
+              </h1>
+              <p class="text-xl text-[#8B865C] mb-8 leading-relaxed">
+                Platform pembelajaran digital interaktif untuk siswa SD (Kelas 1–6). 
+                Jelajahi 5 gunung, 10 satwa endemik, dan budaya lokal Sulawesi Selatan.
+              </p>
+              <div class="flex flex-wrap gap-4 mb-8">
+                <a href="login.html" 
+                   class="inline-block bg-[#D87355] hover:bg-[#C86345] text-white font-bold py-4 px-8 rounded-xl shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1">
+                  🚀 Masuk / Mulai Belajar
+                </a>
+                <a href="#packages" 
+                   class="inline-block bg-white hover:bg-[#F6F1EB] text-[#0F1B36] font-bold py-4 px-8 rounded-xl shadow-lg hover:shadow-xl transition-all border-2 border-[#D3BBA3]">
+                  📦 Lihat Paket
+                </a>
+              </div>
+              <div class="flex items-center gap-6 text-sm text-[#8B865C]">
+                <div class="flex items-center gap-2">
+                  <span class="text-green-500">✓</span> Kurikulum Merdeka
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-green-500">✓</span> IPAS & P5
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-green-500">✓</span> 100% Digital
+                </div>
+              </div>
+            </div>
+            
+            <div class="relative">
+              <div class="bg-gradient-to-br from-[#F6F1EB] to-[#D3BBA3] rounded-3xl p-8 shadow-2xl">
+                <h3 class="text-2xl font-bold text-[#0F1B36] mb-6 text-center">
+                  Tangga Ekspedisi 5 Gunung
+                </h3>
+                <div class="flex justify-around items-end mb-6">
+                  ${mountainPreview}
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                  ${ANIMALS.slice(0, 4).map(a => `
+                    <div class="bg-white/50 rounded-xl p-3 text-center">
+                      <div class="text-2xl mb-1">${this.getAnimalEmoji(a.type)}</div>
+                      <div class="text-xs font-medium text-[#0F1B36]">${a.name.split(' ')[0]}</div>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="text-center mt-4 text-sm text-[#8B865C]">
+                  + 6 satwa endemik lainnya
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:0.75rem;">
-          <div>
-            <span class="pill ${m.tier === 'free' ? 'pill-success' : 'pill-terra'}">${m.tier === 'free' ? 'GRATIS • Sub-Course 1' : 'Paket 5 Gunung • Sub-Course ' + m.order}</span>
-            <h3 style="margin:0.45rem 0 0.2rem;font-size:1.15rem;">${animal.name}</h3>
-            <p style="margin:0;font-size:0.84rem;color:var(--navy-muted);"><em>${animal.latin}</em> • ${m.basecamp} (${m.language})</p>
-          </div>
-          <div class="insight-box">
-            <strong>Titik Anatomi (${hotspot.title}):</strong>
-            <p style="margin:0.3rem 0 0;font-size:0.88rem;">${hotspot.fact}</p>
-          </div>
-          <div class="takeaway-box" style="font-size:0.86rem;">
-            <strong>${hotspot.takeaway}</strong>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="hero-speak-btn">
-            ${Data.icon('speaker', 'ui-icon-sm')}
-            <span>Dengar Sapaan ${m.language}</span>
-          </button>
-        </div>
-      `;
+        
+        <div id="mountain-tooltip" class="hidden"></div>
+      </div>
+    `;
+  },
 
-      bodyEl.querySelectorAll('[data-animal-idx]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          previewAnimalIdx = Number(btn.getAttribute('data-animal-idx'));
-          previewHotspotIdx = 0;
-          renderHeroPreview();
-        });
-      });
+  showMountainTooltip(mountainId, event) {
+    const mountain = MOUNTAINS.find(m => m.id === mountainId);
+    if (!mountain) return;
 
-      bodyEl.querySelectorAll('.svg-hotspot').forEach(function (hsEl) {
-        function selectHs() {
-          const hsId = hsEl.getAttribute('data-hotspot-id');
-          const foundIdx = animal.hotspots.findIndex(function (h) { return h.id === hsId; });
-          if (foundIdx !== -1) {
-            previewHotspotIdx = foundIdx;
-            renderHeroPreview();
-          }
-        }
-        hsEl.addEventListener('click', selectHs);
-        hsEl.addEventListener('keydown', function (ev) {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            selectHs();
-          }
-        });
-      });
+    const tooltip = document.getElementById('mountain-tooltip');
+    tooltip.className = 'absolute bg-[#0F1B36] text-white px-4 py-3 rounded-lg shadow-xl z-20 text-sm max-w-xs';
+    tooltip.innerHTML = `
+      <div class="font-bold mb-1">${mountain.name}</div>
+      <div class="text-xs opacity-80">${mountain.elevation} mdpl · ${mountain.region}</div>
+    `;
+    tooltip.style.left = event.clientX + 'px';
+    tooltip.style.top = (event.clientY - 80) + 'px';
+  },
 
-      const speakBtn = document.getElementById('hero-speak-btn');
-      if (speakBtn) {
-        speakBtn.addEventListener('click', function () {
-          speakIndigenousSentence(m.sentence);
-        });
-      }
-    }
-    renderHeroPreview();
+  hideTooltip() {
+    const tooltip = document.getElementById('mountain-tooltip');
+    if (tooltip) tooltip.className = 'hidden';
+  },
 
-    // --- 5-Mountain Curriculum Grid ---
-    const curriculumEl = document.getElementById('curriculum-grid');
-    if (curriculumEl) {
-      curriculumEl.innerHTML = Data.MOUNTAINS.map(function (m) {
-        return `
-          <article class="mountain-card">
-            <div style="display:flex;flex-direction:column;gap:0.65rem;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                ${Data.renderMountainBadgeSVG(m.id, true)}
-                <span class="pill ${m.tier === 'free' ? 'pill-success' : 'pill-olive'}">${m.tier === 'free' ? 'GRATIS' : 'PAKET'}</span>
-              </div>
-              <div>
-                <p style="margin:0;font-size:0.78rem;font-weight:700;color:var(--terra-btn);">Sub-Course ${m.order} • ${m.elevation}</p>
-                <h3 style="margin:0.2rem 0;font-size:1.1rem;">${m.name}</h3>
-                <p style="margin:0;font-size:0.84rem;color:var(--navy-muted);">${m.region} • ${m.gradeRec}</p>
-              </div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:0.55rem;">
-              <div style="font-size:0.84rem;background:var(--bg-sand);padding:0.68rem;border-radius:12px;">
-                <strong>Basecamp:</strong> ${m.basecamp} (${m.language})<br>
-                <strong>Satwa:</strong> ${m.animals.map(function (a) { return a.name; }).join(' & ')}
-              </div>
-              <p style="margin:0;font-size:0.82rem;color:var(--navy-muted);">${m.reserve}</p>
-            </div>
-          </article>
-        `;
-      }).join('');
-    }
+  getAnimalEmoji(type) {
+    const emojis = { insect: '🦋', mammal: '🐒', bird: '🦅' };
+    return emojis[type] || '🦎';
+  },
 
-    // --- Packages Showcase (Dynamic from localStorage) ---
-    function renderPackages() {
-      const pkgGrid = document.getElementById('packages-grid');
-      if (!pkgGrid) return;
-      const pkgs = Data.getPackages();
-      if (!pkgs.length) {
-        pkgGrid.innerHTML = '<div class="alert alert-info">Belum ada paket belajar tersedia. Tambahkan melalui Dashboard Admin.</div>';
-        return;
-      }
+  renderPackages() {
+    const container = document.getElementById('packages-section');
+    if (!container) return;
 
-      pkgGrid.innerHTML = pkgs.map(function (pkg) {
-        const featured = pkg.highlight ? 'is-featured' : '';
-        const user = Auth.getCurrentUser();
-        const isOwned = user && user.activePackageId === pkg.id;
-        return `
-          <article class="package-card ${featured}">
-            <div>
-              <span class="pill ${pkg.tier === 'free' ? 'pill-success' : (pkg.highlight ? 'pill-terra' : 'pill-olive')}">${pkg.badge}</span>
-              <h3 style="margin:0.8rem 0 0.35rem;font-size:1.25rem;">${pkg.name}</h3>
-              <div class="price-row">${pkg.priceLabel} <span class="price-cycle">${pkg.billingCycle}</span></div>
-              <p style="font-size:0.9rem;color:var(--navy-muted);margin:0.6rem 0 1rem;">${pkg.description}</p>
-              <ul class="feature-list">
-                ${(pkg.features || []).map(function (f) {
-                  return `<li>${Data.icon('check', 'ui-icon-sm')}<span>${f}</span></li>`;
-                }).join('')}
-              </ul>
-            </div>
-            <button type="button" class="btn ${pkg.highlight ? 'btn-primary' : 'btn-olive'} pkg-select-btn" data-pkg-id="${pkg.id}" style="width:100%;">
-              ${isOwned ? Data.icon('check', 'ui-icon-sm') + '<span>Paket Aktif — Masuk Kelas</span>' : (pkg.ctaText || 'Pilih Paket Ini')}
-            </button>
-          </article>
-        `;
-      }).join('');
-
-      pkgGrid.querySelectorAll('.pkg-select-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          handlePackageSelectionOnLanding(btn.getAttribute('data-pkg-id'));
-        });
-      });
-    }
-    renderPackages();
-
-    // --- Microblog / Field Notes Stories (Dynamic from localStorage) ---
-    function renderStories() {
-      const storiesGrid = document.getElementById('stories-grid');
-      if (!storiesGrid) return;
-      const stories = Data.getStories();
-      if (!stories.length) {
-        storiesGrid.innerHTML = '<div class="alert alert-info">Belum ada cerita lapangan. Tambahkan artikel di Admin Dashboard.</div>';
-        return;
-      }
-      storiesGrid.innerHTML = stories.map(function (st) {
-        return `
-          <article class="story-card">
-            <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.6rem;">
-                <span class="pill pill-olive">${st.category}</span>
-                <span style="font-size:0.8rem;color:var(--navy-muted);">${st.readTime || '2 menit'}</span>
-              </div>
-              <h3 style="font-size:1.15rem;margin-bottom:0.45rem;">${st.title}</h3>
-              <p style="margin:0;font-size:0.92rem;color:var(--navy-muted);">${st.excerpt}</p>
-            </div>
-            <button type="button" class="btn btn-secondary btn-sm read-story-btn" data-story-id="${st.id}">
-              <span>Baca Catatan Lapangan</span>
-              ${Data.icon('arrowRight', 'ui-icon-sm')}
-            </button>
-          </article>
-        `;
-      }).join('');
-
-      storiesGrid.querySelectorAll('.read-story-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const id = btn.getAttribute('data-story-id');
-          const story = Data.getStories().find(function (s) { return s.id === id; });
-          if (story) openStoryModal(story);
-        });
-      });
-    }
-    renderStories();
-
-    function openStoryModal(story) {
-      const content = document.getElementById('story-modal-content');
-      if (!content) return;
-      content.innerHTML = `
-        <span class="pill pill-olive">${story.category}</span>
-        <h3 id="story-modal-title" style="margin:0.75rem 0 0.5rem;font-size:1.4rem;">${story.title}</h3>
-        <p style="color:var(--navy-muted);line-height:1.75;">${story.body}</p>
-        <div class="takeaway-box"><strong>${story.takeaway}</strong></div>
-      `;
-      openAccessibleModal('story-modal');
-    }
-
-    function handlePackageSelectionOnLanding(pkgId) {
-      const user = Auth.getCurrentUser();
-      if (!user) {
-        global.location.href = 'login.html?package=' + encodeURIComponent(pkgId);
-        return;
-      }
-      if (user.activePackageId === pkgId) {
-        global.location.href = 'course.html';
-        return;
-      }
-      const pkg = Data.getPackages().find(function (p) { return p.id === pkgId; });
-      if (!pkg) return;
-
-      if (pkg.tier === 'free') {
-        Auth.activatePackageForCurrentUser(pkg.id, 'Aktivasi Gratis B2P');
-        global.location.href = 'course.html';
-        return;
-      }
-
-      const challenge = Auth.createParentChallenge();
-      const summary = Auth.getUserLearningSummary(user);
-      const body = document.getElementById('checkout-modal-content');
-      if (!body) return;
-
-      body.innerHTML = `
-        <span class="pill pill-terra">Gerbang Orang Tua &amp; Checkout Demo</span>
-        <h3 style="margin:0.7rem 0 0.3rem;">Aktifkan ${pkg.name}</h3>
-        <p style="margin:0 0 1rem;color:var(--navy-muted);font-size:0.92rem;">
-          Siswa: <strong>${user.name}</strong> (${Data.GRADE_PHASES[user.gradePhase].short}) • Total: <strong>${pkg.priceLabel} ${pkg.billingCycle}</strong>
+    container.innerHTML = `
+      <div class="container mx-auto px-4 py-16">
+        <h2 class="text-4xl font-bold text-[#0F1B36] text-center mb-4">
+          📦 Paket Belajar
+        </h2>
+        <p class="text-xl text-[#8B865C] text-center mb-12 max-w-3xl mx-auto">
+          Pilih paket yang sesuai dengan kebutuhan belajar anak atau sekolah Anda
         </p>
-        <div class="alert alert-info">
-          <strong>Mini Laporan Belajar Anak Saat Ini:</strong><br>
-          Gunung selesai: ${summary.completedMountains}/5 • Satwa ditemukan: ${summary.discoveredAnimals}/10 • Kalimat adat dikuasai: ${summary.sentencesMastered}/5
+        
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
+          ${PACKAGES.map(pkg => `
+            <div class="package-card ${pkg.popular ? 'popular' : ''} bg-white rounded-2xl p-8 shadow-lg hover:shadow-2xl transition-shadow relative">
+              ${pkg.popular ? '<div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#D87355] text-white px-4 py-1 rounded-full text-sm font-bold">🌟 Populer</div>' : ''}
+              
+              <div class="text-center mb-6">
+                <h3 class="text-2xl font-bold text-[#0F1B36] mb-2">${pkg.name}</h3>
+                <p class="text-sm text-[#8B865C] mb-4">${pkg.subtitle}</p>
+                <div class="text-4xl font-bold text-[#D87355] mb-2">${pkg.priceLabel}</div>
+                <div class="text-sm text-[#8B865C]">${pkg.duration}</div>
+              </div>
+              
+              <ul class="space-y-3 mb-8">
+                ${pkg.features.map(f => `
+                  <li class="flex items-start gap-2 text-sm text-[#0F1B36]">
+                    <span class="text-green-500 mt-0.5">✓</span>
+                    <span>${f}</span>
+                  </li>
+                `).join('')}
+              </ul>
+              
+              <a href="login.html?package=${pkg.id}" 
+                 class="block w-full text-center ${pkg.popular ? 'bg-[#D87355] hover:bg-[#C86345] text-white' : 'bg-[#F6F1EB] hover:bg-[#D3BBA3] text-[#0F1B36]'} font-bold py-3 px-6 rounded-xl transition-colors">
+                ${pkg.cta}
+              </a>
+            </div>
+          `).join('')}
         </div>
-        <div class="form-group">
-          <label class="form-label" for="pg-answer">Verifikasi Orang Tua (Perkalian Dewasa): Berapa <strong>${challenge.questionText}</strong></label>
-          <input id="pg-answer" type="number" class="form-control" placeholder="Masukkan jawaban angka..." required>
+        
+        <div class="mt-12 text-center">
+          <p class="text-[#8B865C] mb-4">Khusus sekolah atau perusahaan? Hubungi kami untuk harga khusus.</p>
+          <a href="mailto:info@latimojongboard.com" 
+             class="inline-block text-[#D87355] hover:text-[#C86345] font-semibold underline">
+            info@latimojongboard.com
+          </a>
         </div>
-        <div class="form-group">
-          <label class="form-label" for="pg-method">Metode Pembayaran Simulasi</label>
-          <select id="pg-method" class="form-control">
-            <option value="QRIS Simulasi">QRIS Instan (Simulasi)</option>
-            <option value="GoPay / OVO / Dana Simulasi">e-Wallet (Simulasi)</option>
-            ${pkg.tier === 'school' ? '<option value="Uji Coba Sekolah 14 Hari (Dana BOS)">Uji Coba Gratis 14 Hari Sekolah / BOS</option>' : ''}
-          </select>
-        </div>
-        <div id="pg-error" class="alert alert-error" style="display:none;" role="alert"></div>
-        <button type="button" class="btn btn-primary" id="pg-confirm-btn" style="width:100%;">Verifikasi &amp; Buka Akses Belajar</button>
-      `;
+      </div>
+    `;
+  },
 
-      openAccessibleModal('checkout-modal');
-      document.getElementById('pg-confirm-btn').addEventListener('click', function () {
-        const val = Number(document.getElementById('pg-answer').value);
-        const errEl = document.getElementById('pg-error');
-        if (val !== challenge.answer) {
-          errEl.textContent = 'Jawaban verifikasi orang tua belum tepat. Coba hitung lagi dengan tenang.';
-          errEl.style.display = 'block';
-          return;
-        }
-        const method = document.getElementById('pg-method').value;
-        Auth.activatePackageForCurrentUser(pkg.id, method + ' + Parent Gate');
-        global.location.href = 'course.html';
-      });
-    }
+  renderFieldNotes() {
+    const container = document.getElementById('field-notes-section');
+    if (!container) return;
 
-    const sponsorBtn = document.getElementById('open-sponsor-btn');
-    if (sponsorBtn) {
-      sponsorBtn.addEventListener('click', function () {
-        openAccessibleModal('sponsor-modal');
-      });
+    container.innerHTML = `
+      <div class="container mx-auto px-4 py-16">
+        <h2 class="text-4xl font-bold text-[#0F1B36] text-center mb-4">
+          📔 Cerita Satwa & Alam
+        </h2>
+        <p class="text-xl text-[#8B865C] text-center mb-12 max-w-3xl mx-auto">
+          Catatan lapangan dari ekspedisi ke kawasan konservasi Sulawesi Selatan
+        </p>
+        
+        <div class="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          ${FIELD_NOTES.map(note => `
+            <article class="field-note-card bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-shadow">
+              <div class="h-48 bg-gradient-to-br from-[#8B865C] to-[#D3BBA3] flex items-center justify-center">
+                <span class="text-6xl">${this.getFieldNoteIcon(note.image)}</span>
+              </div>
+              <div class="p-6">
+                <div class="text-xs text-[#8B865C] mb-2">${new Date(note.date).toLocaleDateString('id-ID', {year: 'numeric', month: 'long', day: 'numeric'})}</div>
+                <h3 class="text-xl font-bold text-[#0F1B36] mb-3">${note.title}</h3>
+                <p class="text-sm text-[#8B865C] mb-4">${note.summary}</p>
+                <button onclick="LandingApp.showFullNote(${note.id})" 
+                        class="text-[#D87355] hover:text-[#C86345] font-semibold text-sm">
+                  Baca Selengkapnya →
+                </button>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  getFieldNoteIcon(imageType) {
+    const icons = {
+      'karst-waterfall': '🦋',
+      'pine-mist': '🌲',
+      'mappalili-ritual': '🌾'
+    };
+    return icons[imageType] || '🏔️';
+  },
+
+  showFullNote(noteId) {
+    const note = FIELD_NOTES.find(n => n.id === noteId);
+    if (!note) return;
+
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto';
+    modal.innerHTML = `
+      <div class="bg-[#F6F1EB] rounded-2xl max-w-2xl w-full p-8 my-8 relative">
+        <button onclick="this.closest('.fixed').remove()" 
+                class="absolute top-4 right-4 text-3xl text-[#8B865C] hover:text-[#0F1B36]">&times;</button>
+        
+        <div class="mb-6">
+          <div class="text-sm text-[#8B865C] mb-2">${new Date(note.date).toLocaleDateString('id-ID', {year: 'numeric', month: 'long', day: 'numeric'})}</div>
+          <h2 class="text-3xl font-bold text-[#0F1B36] mb-2">${note.title}</h2>
+          <div class="text-sm text-[#8B865C]">Oleh ${note.author}</div>
+        </div>
+        
+        <div class="prose prose-lg max-w-none">
+          <p class="text-[#0F1B36] leading-relaxed">${note.content}</p>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  },
+
+  renderTestimonials() {
+    const container = document.getElementById('testimonials-section');
+    if (!container) return;
+
+    container.innerHTML = `
+      <div class="container mx-auto px-4 py-16">
+        <h2 class="text-4xl font-bold text-[#0F1B36] text-center mb-4">
+          💬 Kata Mereka
+        </h2>
+        <p class="text-xl text-[#8B865C] text-center mb-12 max-w-3xl mx-auto">
+          <em>(Konten demo untuk ilustrasi — bukan testimoni terverifikasi)</em>
+        </p>
+        
+        <div class="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          ${TESTIMONIALS.map(test => `
+            <div class="testimonial-card bg-white rounded-2xl p-6 shadow-lg">
+              <div class="flex items-center gap-3 mb-4">
+                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-[#8B865C] to-[#D87355] flex items-center justify-center text-white text-xl font-bold">
+                  ${test.name.charAt(0)}
+                </div>
+                <div>
+                  <div class="font-bold text-[#0F1B36]">${test.name}</div>
+                  <div class="text-xs text-[#8B865C]">${test.school}</div>
+                </div>
+              </div>
+              
+              <div class="flex gap-1 mb-3">
+                ${'⭐'.repeat(test.rating)}
+              </div>
+              
+              <p class="text-sm text-[#0F1B36] mb-4 italic">"${test.text}"</p>
+              
+              <div class="inline-block bg-[#F6F1EB] px-3 py-1 rounded-full text-xs font-medium text-[#8B865C]">
+                ${test.badge}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  },
+
+  initThreeScene() {
+    const container = document.getElementById('three-scene-container');
+    if (container) {
+      MotionEngine.initThreeScene(container);
     }
-    const sponsorForm = document.getElementById('sponsor-form');
-    if (sponsorForm) {
-      sponsorForm.addEventListener('submit', function (e) {
+  },
+
+  initSmoothScroll() {
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function(e) {
         e.preventDefault();
-        const org = document.getElementById('sp-org').value.trim();
-        const route = document.getElementById('sp-route').value;
-        const email = document.getElementById('sp-email').value.trim();
-        if (!org || !email) return;
-        Data.addSponsorInquiry({
-          id: 'sp-' + Date.now(),
-          org: org,
-          route: route,
-          email: email,
-          createdAt: new Date().toISOString()
-        });
-        document.getElementById('sponsor-feedback').style.display = 'block';
-        sponsorForm.reset();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       });
-    }
-
-    initScrollReveal();
+    });
   }
+};
 
-  global.LatimojongApp = {
-    initLandingPage: initLandingPage,
-    initMobileNav: initMobileNav,
-    speakIndigenousSentence: speakIndigenousSentence,
-    playFriendlyChime: playFriendlyChime,
-    openAccessibleModal: openAccessibleModal,
-    closeAccessibleModal: closeAccessibleModal
-  };
-})(window);
+// Auto-init on DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => LandingApp.init());
+} else {
+  LandingApp.init();
+}
+
+// Export
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = LandingApp;
+}
